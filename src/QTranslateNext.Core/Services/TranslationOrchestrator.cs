@@ -50,8 +50,8 @@ public sealed class TranslationOrchestrator : ITranslationOrchestrator
     {
         ArgumentNullException.ThrowIfNull(request);
 
-        // El trabajo pesado no debe ejecutarse en el hilo de UI.
-        await Task.Yield();
+        // Sale del hilo de UI antes de cualquier trabajo (Task.Yield captura el SynchronizationContext).
+        await Task.Delay(1, cancellationToken).ConfigureAwait(false);
         cancellationToken.ThrowIfCancellationRequested();
 
         var settings = _settings.Current;

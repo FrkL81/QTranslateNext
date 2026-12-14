@@ -18,6 +18,12 @@ public sealed class MockProvider : ITranslationProvider
 
     public TranslationPrompt? LastPrompt { get; private set; }
 
+    /// <summary>Genera fragmentos a partir del prompt cuando no hay respuestas encoladas.</summary>
+    public Func<TranslationPrompt, IEnumerable<string>>? ResponseFactory { get; set; }
+
+    /// <summary>Retardo entre fragmentos; permite observar el streaming en modo QTN_MOCK.</summary>
+    public TimeSpan ChunkDelay { get; set; } = TimeSpan.Zero;
+
     public void EnqueueChunks(params string[] chunks)
         => _responses.Enqueue(ct => ChunksAsync(chunks, TimeSpan.Zero, ct));
 
@@ -38,7 +44,10 @@ public sealed class MockProvider : ITranslationProvider
 
         var response = _responses.Count > 0
             ? _responses.Dequeue()
-            : (ct => ChunksAsync(["traducción simulada"], TimeSpan.Zero, ct));
+            : new Func<CancellationToken, IAsyncEnumerable<string>>(ct => ChunksAsync(
+                (ResponseFactory?.Invoke(prompt) ?? new[] { "traducción simulada" }).ToArray(),
+                ChunkDelay,
+                ct));
 
         await foreach (var chunk in response(cancellationToken).WithCancellation(cancellationToken))
         {
@@ -65,7 +74,11 @@ public sealed class MockProvider : ITranslationProvider
         foreach (var chunk in chunks)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            await Task.Yield();
+            if (delay > TimeSpan.Zero)
+            {
+                await Task.Delay(delay, cancellationToken);
+            }
+
             yield return chunk;
         }
     }

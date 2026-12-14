@@ -1,7 +1,76 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         x:Class="QTranslateNext.App.MainWindow"
+        x:Name="RootWindow"
         Width="480" Height="320" MinWidth="360" MinHeight="220"
         Title="QTranslateNext">
-    <TextBlock Text="QTranslateNext" HorizontalAlignment="Center" VerticalAlignment="Center" />
+
+  <Window.KeyBindings>
+    <KeyBinding Gesture="Ctrl+Enter" Command="{Binding TranslateCommand}" />
+    <KeyBinding Gesture="Ctrl+Shift+C" Command="{Binding CopyCommand}" />
+    <KeyBinding Gesture="Ctrl+Shift+S" Command="{Binding SwapLanguagesCommand}" />
+  </Window.KeyBindings>
+
+  <DockPanel>
+
+    <Border DockPanel.Dock="Top" Padding="8,6"
+            BorderBrush="{DynamicResource SystemControlForegroundBaseLowBrush}"
+            BorderThickness="0,0,0,1">
+      <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+        <ComboBox Width="62" ItemsSource="{Binding LanguageOptions}" SelectedItem="{Binding SourceLanguage}"
+                  ToolTip.Tip="Idioma de origen" />
+        <Button Content="⇄" Width="30" Command="{Binding SwapLanguagesCommand}"
+                ToolTip.Tip="Intercambiar idiomas" />
+        <ComboBox Width="70" ItemsSource="{Binding LanguageOptions}" SelectedItem="{Binding TargetLanguage}"
+                  ToolTip.Tip="Idioma de destino" />
+        <ComboBox Width="104" ItemsSource="{Binding Profiles}" SelectedItem="{Binding SelectedProfile}"
+                  ToolTip.Tip="Perfil de traducción" />
+        <TextBlock Text="{Binding ProviderIndicator}" FontSize="11" MaxWidth="116"
+                   TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+        <ToggleButton Content="Fijar" IsChecked="{Binding IsPinned}" FontSize="11" Padding="6,3" />
+        <Button Content="Ajustes" Command="{Binding OpenSettingsCommand}" FontSize="11" Padding="6,3" />
+      </StackPanel>
+    </Border>
+
+    <Border DockPanel.Dock="Top" Padding="8,4" IsVisible="{Binding HasError}">
+      <TextBlock Text="{Binding ErrorMessage}"
+                 Foreground="{DynamicResource SystemControlErrorTextForegroundBrush}"
+                 TextWrapping="Wrap" FontSize="12" />
+    </Border>
+
+    <Border DockPanel.Dock="Bottom" Padding="8,6"
+            BorderBrush="{DynamicResource SystemControlForegroundBaseLowBrush}"
+            BorderThickness="0,1,0,0">
+      <DockPanel>
+        <TextBlock Text="{Binding StatusText}" DockPanel.Dock="Left" VerticalAlignment="Center"
+                   FontSize="12" Margin="0,0,8,0" />
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="6">
+          <Button Content="Copiar" Command="{Binding CopyCommand}" Padding="8,3" FontSize="11" />
+          <Button Content="Cancelar" Command="{Binding CancelCommand}" Padding="8,3" FontSize="11"
+                  IsVisible="{Binding IsBusy}" />
+          <Button Content="Reintentar" Command="{Binding RetryCommand}" Padding="8,3" FontSize="11"
+                  IsVisible="{Binding HasError}" />
+        </StackPanel>
+      </DockPanel>
+    </Border>
+
+    <Grid x:Name="ContentGrid" ColumnDefinitions="*,*" RowDefinitions="*" Margin="8,6">
+
+      <DockPanel x:Name="SourcePanel" Grid.Row="0" Grid.Column="0" Margin="0,0,4,0">
+        <ToggleButton Content="Origen" DockPanel.Dock="Top" IsChecked="{Binding IsSourceVisible}"
+                      HorizontalAlignment="Left" FontSize="11" Margin="0,0,0,4" Padding="6,2" />
+        <TextBox x:Name="SourceTextBox" Text="{Binding SourceText}" AcceptsReturn="True"
+                 TextWrapping="Wrap" IsVisible="{Binding IsSourceVisible}"
+                 Watermark="Escribe o pega el texto a traducir…" />
+      </DockPanel>
+
+      <DockPanel x:Name="TranslationPanel" Grid.Row="0" Grid.Column="1" Margin="4,0,0,0">
+        <TextBlock Text="Traducción" DockPanel.Dock="Top" FontSize="11" Opacity="0.7"
+                   Margin="0,0,0,4" />
+        <TextBox Text="{Binding TranslatedText}" IsReadOnly="True" AcceptsReturn="True"
+                 TextWrapping="Wrap" />
+      </DockPanel>
+
+    </Grid>
+  </DockPanel>
 </Window>
