@@ -1,0 +1,7 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="QTranslateNext.App.MainWindow"
+        Width="480" Height="320" MinWidth="360" MinHeight="220"
+        Title="QTranslateNext">
+    <TextBlock Text="QTranslateNext" HorizontalAlignment="Center" VerticalAlignment="Center" />
+</Window>

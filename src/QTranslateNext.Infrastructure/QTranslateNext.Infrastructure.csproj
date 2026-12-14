@@ -1,0 +1,20 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <LangVersion>latest</LangVersion>
+    <Description>Implementaciones de almacenamiento, proveedores y servicios de plataforma de QTranslateNext.</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\QTranslateNext.Core\QTranslateNext.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- System.Text.Json se usa desde el BCL de .NET 10 (sin PackageReference: evita NU1510). -->
+    <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.16" />
+  </ItemGroup>
+
+</Project>

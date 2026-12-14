@@ -1,0 +1,10 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/QTranslateNext.App/QTranslateNext.App.csproj" />
+    <Project Path="src/QTranslateNext.Core/QTranslateNext.Core.csproj" />
+    <Project Path="src/QTranslateNext.Infrastructure/QTranslateNext.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/QTranslateNext.Tests.csproj" />
+  </Folder>
+</Solution>
