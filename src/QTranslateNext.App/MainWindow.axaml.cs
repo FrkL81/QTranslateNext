@@ -13,6 +13,7 @@ public partial class MainWindow : Window
     private readonly MainWindowViewModel _viewModel;
     private readonly ISettingsService _settings;
     private bool _compact;
+    private CancellationTokenSource? _saveDebounce;
 
     public MainWindow(MainWindowViewModel viewModel, ISettingsService settings)
     {
@@ -47,7 +48,7 @@ public partial class MainWindow : Window
             SaveWindowState();
         };
         PositionChanged += (_, _) => SaveWindowState();
-        Closing += (_, _) => SaveWindowState();
+        Closing += (_, _) => SaveWindowState(immediate: true);
         KeyDown += OnKeyDown;
 
         _viewModel.PropertyChanged += (_, args) =>
@@ -110,7 +111,7 @@ public partial class MainWindow : Window
         }
     }
 
-    private void SaveWindowState()
+    private void SaveWindowState(bool immediate = false)
     {
         var maximized = WindowState == AvaloniaWindowState.Maximized;
         var state = new CoreWindowState(
@@ -120,9 +121,44 @@ public partial class MainWindow : Window
             maximized ? null : Position.Y,
             maximized);
 
-        _ = _settings.SaveAsync(_settings.Current with
+        _saveDebounce?.Cancel();
+        _saveDebounce = new CancellationTokenSource();
+        var token = _saveDebounce.Token;
+
+        if (immediate)
         {
-            Ui = _settings.Current.Ui with { Window = state }
-        });
+            SaveNow(state, token);
+        }
+        else
+        {
+            _ = SaveAfterDelayAsync(state, token);
+        }
+    }
+
+    private async Task SaveAfterDelayAsync(CoreWindowState state, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await Task.Delay(300, cancellationToken);
+            SaveNow(state, cancellationToken);
+        }
+        catch (OperationCanceledException)
+        {
+            // Llegó otro cambio de tamaño: se guardará el estado más reciente.
+        }
+    }
+
+    private void SaveNow(CoreWindowState state, CancellationToken cancellationToken)
+    {
+        var current = _settings.Current;
+        if (current.Ui.Window == state)
+        {
+            return;
+        }
+
+        _ = _settings.SaveAsync(current with
+        {
+            Ui = current.Ui with { Window = state }
+        }, cancellationToken);
     }
 }

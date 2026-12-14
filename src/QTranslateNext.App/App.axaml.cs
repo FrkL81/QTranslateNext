@@ -23,12 +23,14 @@ public partial class App : Application
     private static event Action? ActivateRequested;
 
     private TrayIcon? _trayIcon;
+    private AppSettings _lastAppliedSettings = null!;
 
     public override void Initialize() => AvaloniaXamlLoader.Load(this);
 
     public override void OnFrameworkInitializationCompleted()
     {
         var settings = Services.GetRequiredService<ISettingsService>();
+        _lastAppliedSettings = settings.Current;
         ApplyTheme(settings.Current.Ui.Theme);
 
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
@@ -48,11 +50,26 @@ public partial class App : Application
                 viewModel.StatusText = "Atajo ocupado: " + string.Join("; ", hotkeys.RegistrationErrors);
             }
 
+            // La geometría de la ventana también dispara Changed: solo reaccionamos a lo relevante.
             settings.Changed += (_, updated) =>
             {
-                ApplyTheme(updated.Ui.Theme);
-                _ = Task.Run(() => Services.GetRequiredService<IHotkeyService>().Start(updated.Hotkeys));
-                Services.GetRequiredService<WindowsStartupService>().SetEnabled(updated.Ui.StartWithSystem);
+                if (updated.Ui.Theme != _lastAppliedSettings.Ui.Theme)
+                {
+                    ApplyTheme(updated.Ui.Theme);
+                }
+
+                if (updated.Hotkeys != _lastAppliedSettings.Hotkeys)
+                {
+                    _ = Task.Run(() => Services.GetRequiredService<IHotkeyService>().Start(updated.Hotkeys));
+                }
+
+                if (updated.Ui.StartWithSystem != _lastAppliedSettings.Ui.StartWithSystem)
+                {
+                    Services.GetRequiredService<WindowsStartupService>()
+                        .SetEnabled(updated.Ui.StartWithSystem);
+                }
+
+                _lastAppliedSettings = updated;
             };
 
             SetupTray(window, viewModel, hotkeys);
