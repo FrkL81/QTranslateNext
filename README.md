@@ -2,7 +2,7 @@
 
 Herramienta de escritorio para Windows 10/11 que traduce texto seleccionado con un modelo LLM compatible con OpenAI. Ventana compacta, resultados en streaming, atajos globales y residente en la bandeja. Sin telemetría.
 
-Implementación del MVP según `spec.md` v0.4.1 y `contracts.md` v2 (documentación de diseño en `docs/`, carpeta ignorada por git).
+Implementación del MVP según `spec.md` v0.4.2 y `contracts.md` v2.1, con las correcciones de la orden 002 (documentación de diseño en `docs/`, carpeta ignorada por git).
 
 ## Requisitos
 
@@ -33,10 +33,10 @@ dotnet run --project src/QTranslateNext.App
 
 1. Abre **Ajustes** (botón de la barra superior o menú de bandeja).
 2. Pestaña **Conexión**:
-   - **Endpoint**: p. ej. `http://localhost:11434/v1` (Ollama) o `https://api.openai.com/v1`.
+   - **Endpoint**: p. ej. `http://localhost:11434/v1` (Ollama), `https://api.openai.com/v1` o una base sin `/v1` como `http://127.0.0.1:31415`. Si el servidor responde 404, la app prueba automáticamente la variante alternativa y la recuerda durante la sesión.
    - **Clave API**: opcional con proveedores locales; se guarda cifrada con DPAPI, nunca en `settings.json`.
-   - **Modelo**: escríbelo o usa **Listar modelos** (`GET {endpoint}/models`).
-   - **Probar conexión** valida el endpoint y la clave antes de guardar.
+   - **Modelo**: escríbelo o usa **Listar modelos** (`GET {endpoint}/models`). La selección se conserva al cerrar y reiniciar.
+   - **Probar conexión** lista modelos y hace una traducción mínima real (`Hello` al idioma principal) con el modelo elegido; muestra el resultado o el error con código HTTP y URL exacta (sin clave).
 3. Pestaña **Idiomas y perfil**: elige principal, secundario y perfil (`Standard`, `Technical`, `Programming`, `Academic`, `Informal`).
 4. Pulsa **Guardar**. El indicador de la barra muestra `proveedor · modelo`.
 
@@ -57,7 +57,7 @@ Si el proveedor devuelve un error de clave, límite de uso o caída, la ventana 
 | `Ctrl+L` | Foco en el texto de origen |
 | `Ctrl+Shift+S` | Intercambiar idiomas |
 
-Todos son configurables en **Ajustes**. La bandeja ofrece *Mostrar*, *Traducir portapapeles*, *Pausar atajos*, *Ajustes* y *Salir*. La ventana se muestra **antes** de capturar el texto para no añadir latencia.
+Todos son configurables en **Ajustes**. La bandeja ofrece *Mostrar*, *Traducir portapapeles*, *Pausar atajos*, *Ajustes* y *Salir*. La captura ocurre **antes** de mostrar o activar la ventana, para que el foco siga en la aplicación de origen; espera a que se suelten los modificadores y usa `Ctrl+Insert` como segundo intento.
 
 ## Datos de usuario
 
@@ -73,6 +73,32 @@ secrets.dat          Claves cifradas con DPAPI
 ```
 
 El botón **Abrir carpeta de datos** (pestaña *Datos*) abre esta carpeta. Con `SaveTranslations=false` no se guarda historial ni caché; **Limpiar** conserva los favoritos. Para depurar o usar otra carpeta se puede definir `QTN_DATA_DIR`.
+
+## Logs y diagnóstico
+
+Los logs se escriben en `%AppData%\QTranslateNext\logs\app-AAAAMMDD.log` (o en `QTN_DATA_DIR\logs\` si se redefine la carpeta de datos). Cada línea incluye fecha, nivel (`INFO`, `WARN`, `ERROR`), hilo y apartment state. Se rotan por día y se conservan 7 días. **No se registra el texto traducido**: solo longitudes y hashes, ni claves ni queries de URL.
+
+En **Ajustes → Datos** está el botón **Abrir carpeta de logs**.
+
+Qué buscar si "no pasa nada" al pulsar el atajo:
+
+1. `OnFrameworkInitializationCompleted ... apartment=STA` — si aparece `MTA`, el portapapeles OLE puede colgarse.
+2. `hotkeys applied success=...` y `hotkey registered ...` — si falta el atajo, está ocupado por otra aplicación.
+3. `trigger received kind=TranslateSelection` — confirma que llegó el atajo.
+4. `capture modifiers released=...` y `capture counterChanged=...` — si los modificadores no se sueltan o el contador no cambia, la app de origen no aceptó la copia.
+5. `capture before window ... hasText=...` seguido de `window shown AFTER capture ...` — confirma que se capturó antes de quitar el foco.
+6. `capture no text ...` — no había selección; se abre la ventana vacía con el mensaje *No se detectó texto seleccionado*.
+7. `provider request GET/POST ...` y `provider response ... status=...` — URLs, códigos HTTP y duración.
+
+Variables de diagnóstico:
+
+```powershell
+$env:QTN_MOCK = "1"          # proveedor simulado, sin red
+$env:QTN_DATA_DIR = "C:\ruta\de\pruebas"
+$env:QTN_LOG_SELFTEST = "1"  # escribe una excepción deliberada en el log
+```
+
+Si una excepción no controlada llega a los manejadores globales, queda registrada con `ERROR` y se muestra un aviso en la barra de estado cuando hay UI.
 
 ## Arquitectura
 
@@ -96,13 +122,18 @@ La dependencia apunta siempre hacia el Core (contracts §1). Sin telemetría; la
 9. **Error de clave**: configura una clave inválida y traduce; debe aparecer un mensaje sobre clave inválida con **Reintentar**.
 10. **Endpoint caído**: apunta a un puerto sin servicio; mensaje de conexión y **Reintentar**, sin bloqueo de la UI.
 11. **Límite de uso (429)**: con un gateway que devuelva 429, se reintenta una vez y se muestra el mensaje si persiste.
-12. **Atajo sobre selección**: selecciona texto en otra aplicación y pulsa `Ctrl+Alt+Q`; la ventana aparece y traduce esa selección.
-13. **Doble copia**: copia un texto dos veces seguidas en otra app; se abre la ventana con esa traducción.
-14. **Sin selección**: pulsa `Ctrl+Alt+Q` sin seleccionar nada; la ventana se abre vacía con el foco en el origen (no usa el portapapeles antiguo).
+12. **Atajo sobre selección**: selecciona texto en OpenOffice, Notepad, Chrome o Word y pulsa `Ctrl+Alt+Q`; la ventana aparece con esa selección y traduce en streaming. El portapapeles original se conserva.
+13. **Modificadores pulsados**: mantén Ctrl/Alt unos instantes al pulsar el atajo; la captura espera a que se suelten y no envía `Ctrl+Alt+C`.
+14. **Doble copia**: selecciona texto y pulsa `Ctrl+C` dos veces rápido; se abre la ventana con el contenido nuevo, no con el anterior.
 15. **Bandeja**: cierra la ventana (X) y comprueba que el proceso sigue vivo y el atajo funciona; menú *Pausar atajos* y *Salir*.
 16. **Historial**: abre el panel, busca por texto, filtra por idioma, marca un favorito, limpia y comprueba que el favorito permanece; pulsa **Usar** en una entrada y comprueba que no hay llamada al proveedor.
 17. **Temas**: cambia entre Oscuro, Claro y Sistema; el cambio se aplica al instante y se conserva al reiniciar.
-18. **Listar modelos y probar conexión**: con Ollama o un gateway compatible, verifica ambos botones y guarda el modelo elegido.
+18. **Listar modelos y probar conexión**: con Ollama o FreeLLMAPI en `http://127.0.0.1:31415`, verifica ambos botones; **Probar conexión** muestra una traducción real y el modelo elegido se conserva al cerrar y reiniciar.
+19. **Endpoint sin `/v1`**: configura la base sin `/v1` en un servidor que lo exija; el reintento automático funciona y el log registra la URL final.
+20. **Sin selección**: pulsa `Ctrl+Alt+Q` sin seleccionar nada; la ventana se abre vacía, con el foco en el origen y el mensaje discreto *No se detectó texto seleccionado* (no usa el portapapeles antiguo).
+21. **Portapapeles en Ajustes**: selecciona el contenido del campo de endpoint y usa `Ctrl+X`, `Ctrl+C` y `Ctrl+V`; la app no se congela ni se cierra. Repite en la ventana principal.
+22. **Log de diagnóstico**: arranca con `QTN_LOG_SELFTEST=1` y abre la carpeta de logs desde Ajustes; comprueba `apartment=STA` y la entrada `ERROR` de prueba.
+23. **Error visible**: configura una URL que devuelva 404 o 400; el mensaje incluye el código HTTP y la URL exacta, sin la clave.
 
 ## Límites conocidos
 
@@ -112,4 +143,4 @@ La dependencia apunta siempre hacia el Core (contracts §1). Sin telemetría; la
 - No hay editor visual de terminología ni de prompts en el MVP: se editan archivos a mano.
 - Sin OCR, sin sincronización entre dispositivos y sin alternativas/explicaciones de traducción (post-MVP).
 
-Detalle de ejecución, desviaciones y dependencias: `docs/reportes/reporte_001.md`.
+Detalle de ejecución, desviaciones y dependencias: `docs/reportes/reporte_001.md` (MVP) y `docs/reportes/reporte_002.md` (correcciones).
