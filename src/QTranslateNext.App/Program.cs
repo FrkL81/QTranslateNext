@@ -14,7 +14,7 @@ internal static class Program
 
     [STAThread]
     [SupportedOSPlatform("windows")]
-    public static async Task<int> Main(string[] args)
+    public static int Main(string[] args)
     {
         var paths = new UserDataPaths();
         var logger = new FileAppLogger(Path.Combine(paths.Root, "logs"));
@@ -53,9 +53,9 @@ internal static class Program
         });
 
         logger.Info("Inicialización asíncrona iniciada.");
-        await UserDataInitializer.EnsureInitializedAsync(paths);
-        var settings = await JsonSettingsService.CreateAsync(paths);
-        LogStartup(logger, "Continuación tras await (antes de DI/Avalonia)");
+        UserDataInitializer.EnsureInitializedAsync(paths).GetAwaiter().GetResult();
+        var settings = JsonSettingsService.CreateAsync(paths).GetAwaiter().GetResult();
+        LogStartup(logger, "Inicialización completada en el hilo STA original (antes de DI/Avalonia)");
 
         App.Services = DependencyInjection.Build(paths, settings, logger);
         logger.Info("DI construida; iniciando StartWithClassicDesktopLifetime. " + ThreadInfo.Current());

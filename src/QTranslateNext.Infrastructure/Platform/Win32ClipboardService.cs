@@ -1,6 +1,7 @@
 using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
 using QTranslateNext.Core.Abstractions;
+using QTranslateNext.Infrastructure.Diagnostics;
 
 namespace QTranslateNext.Infrastructure.Platform;
 
@@ -103,9 +104,11 @@ public sealed class Win32ClipboardService : IClipboardService
     {
         if (Thread.CurrentThread.GetApartmentState() == ApartmentState.STA)
         {
+            AppLog.Current.Info($"clipboard op on UI STA thread {ThreadInfo.Current()}");
             return action();
         }
 
+        AppLog.Current.Info($"clipboard op on dedicated STA thread {ThreadInfo.Current()}");
         T result = default!;
         Exception? failure = null;
         var thread = new Thread(() =>

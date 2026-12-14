@@ -3,6 +3,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
+using Avalonia.Media;
 using Avalonia.Platform;
 using Avalonia.Styling;
 using Avalonia.Threading;
@@ -33,6 +34,35 @@ public partial class App : Application
     {
         var log = AppLog.Current;
         log.Info($"OnFrameworkInitializationCompleted {ThreadInfo.Current()}");
+
+        if (!string.Equals(ThreadInfo.Apartment(), "STA", StringComparison.Ordinal))
+        {
+            const string critical =
+                "Error crítico: el hilo de la interfaz no es STA. " +
+                "El portapapeles de Avalonia puede congelarse. Reinstala la aplicación.";
+            log.Error(critical);
+            if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime failedDesktop)
+            {
+                var errorWindow = new Window
+                {
+                    Title = "QTranslateNext - error de inicialización",
+                    Width = 520,
+                    Height = 180,
+                    WindowStartupLocation = WindowStartupLocation.CenterScreen,
+                    Content = new TextBlock
+                    {
+                        Text = critical,
+                        TextWrapping = TextWrapping.Wrap,
+                        Margin = new Thickness(16)
+                    }
+                };
+                failedDesktop.MainWindow = errorWindow;
+                errorWindow.Show();
+            }
+
+            base.OnFrameworkInitializationCompleted();
+            return;
+        }
 
         MainWindowViewModel? errorViewModel = null;
         GlobalExceptionHandlers.SetStatusReporter(message =>
