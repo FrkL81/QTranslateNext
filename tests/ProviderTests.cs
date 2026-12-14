@@ -111,6 +111,74 @@ public class ProviderTests
     }
 
     [Fact]
+    public async Task ListModels_RetriesWithV1_WhenRootReturns404_AndRemembersVariant()
+    {
+        var (provider, handler, _) = CreateProvider("http://localhost:1234");
+        handler.EnqueueResponse(HttpStatusCode.NotFound, "sin modelos en la raíz");
+        handler.EnqueueResponse(HttpStatusCode.OK, "{\"data\":[{\"id\":\"modelo-a\"}]}");
+
+        var models = await provider.ListModelsAsync();
+
+        Assert.Equal(["modelo-a"], models);
+        Assert.Equal("http://localhost:1234/v1/models", handler.LastRequest!.RequestUri!.ToString());
+
+        handler.EnqueueResponse(HttpStatusCode.OK, "{\"data\":[{\"id\":\"modelo-a\"}]}");
+        await provider.ListModelsAsync();
+
+        Assert.Equal("http://localhost:1234/v1/models", handler.LastRequest!.RequestUri!.ToString());
+    }
+
+    [Fact]
+    public async Task Streaming_RetriesWithV1_WhenRootReturns404()
+    {
+        var (provider, handler, _) = CreateProvider("http://localhost:1234");
+        handler.EnqueueResponse(HttpStatusCode.NotFound, "sin chat en la raíz");
+        handler.EnqueueSse(
+            "{\"choices\":[{\"delta\":{\"content\":\"Hello\"},\"finish_reason\":\"stop\"}]}");
+
+        var chunks = new List<string>();
+        await foreach (var chunk in provider.StreamTranslationAsync(Prompt, "modelo-x"))
+        {
+            chunks.Add(chunk);
+        }
+
+        Assert.Equal("Hello", string.Concat(chunks));
+        Assert.Equal(
+            "http://localhost:1234/v1/chat/completions",
+            handler.LastRequest!.RequestUri!.ToString());
+    }
+
+    [Fact]
+    public async Task Errors_IncludeStatusCodeAndExactUrlWithoutApiKey()
+    {
+        var (provider, handler, secrets) = CreateProvider("http://localhost:1234");
+        handler.EnqueueResponse(
+            HttpStatusCode.BadRequest,
+            "{\"error\":{\"message\":\"bad request\"}}");
+
+        var exception = await Assert.ThrowsAsync<TranslationException>(
+            async () => { await foreach (var _ in provider.StreamTranslationAsync(Prompt, "modelo-x")) { } });
+
+        Assert.Contains("HTTP 400", exception.Message, StringComparison.Ordinal);
+        Assert.Contains("http://localhost:1234/chat/completions", exception.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain(secrets.Get("OpenAICompatible:ApiKey")!, exception.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task AllEndpointVariantsReturning404_ReportsHttp404AndFinalUrl()
+    {
+        var (provider, handler, _) = CreateProvider("http://localhost:1234");
+        handler.EnqueueResponse(HttpStatusCode.NotFound, "raíz");
+        handler.EnqueueResponse(HttpStatusCode.NotFound, "v1");
+
+        var exception = await Assert.ThrowsAsync<TranslationException>(
+            () => provider.ListModelsAsync());
+
+        Assert.Contains("HTTP 404", exception.Message, StringComparison.Ordinal);
+        Assert.Contains("http://localhost:1234/v1/models", exception.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task IsAvailable_ReturnsFalseOnNetworkFailure()
     {
         var (provider, handler, _) = CreateProvider();
@@ -164,12 +232,13 @@ public class ProviderTests
         Assert.Equal(0, detection.Confidence);
     }
 
-    private static (OpenAiCompatibleProvider Provider, StubHttpHandler Handler, FakeSecretStore Secrets) CreateProvider()
+    private static (OpenAiCompatibleProvider Provider, StubHttpHandler Handler, FakeSecretStore Secrets) CreateProvider(
+        string endpoint = "http://localhost:1234/v1")
     {
         var handler = new StubHttpHandler();
         var settings = new FakeSettingsService(Defaults.CreateAppSettings() with
         {
-            Provider = new ProviderSettings("OpenAICompatible", "modelo-x", "http://localhost:1234/v1")
+            Provider = new ProviderSettings("OpenAICompatible", "modelo-x", endpoint)
         });
         var secrets = new FakeSecretStore();
         secrets.Set("OpenAICompatible:ApiKey", "clave-prueba");

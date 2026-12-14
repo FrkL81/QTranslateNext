@@ -36,6 +36,7 @@
             <StackPanel Orientation="Horizontal" Spacing="6">
               <TextBox Text="{Binding Model}" Width="260" />
               <ComboBox Width="180" ItemsSource="{Binding AvailableModels}"
+                        SelectedItem="{Binding Model}"
                         PlaceholderText="Modelos disponibles" />
             </StackPanel>
 

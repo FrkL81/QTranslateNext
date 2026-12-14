@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using System.Diagnostics;
+using System.Text;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using QTranslateNext.Core.Abstractions;
@@ -204,15 +205,42 @@ public partial class SettingsViewModel : ObservableObject
     {
         IsTestingConnection = true;
         ConnectionMessage = "Probando conexión…";
-        _logger.Info("connection test mode=IsAvailableAsync (solo GET /models en esta versión)");
+        _logger.Info("connection test mode=real translation with selected model");
         try
         {
             await SaveAsync();
+            if (string.IsNullOrWhiteSpace(Model))
+            {
+                ConnectionMessage = "Elige o escribe un modelo antes de probar la conexión.";
+                return;
+            }
+
             var provider = _providers.Get(_settings.Current.Provider.Name);
-            var available = await provider.IsAvailableAsync();
-            ConnectionMessage = available
-                ? "Conexión correcta. Guarda los cambios para aplicar el modelo."
-                : "El proveedor no está disponible. Revisa el endpoint y la clave.";
+            var models = await provider.ListModelsAsync();
+            AvailableModels.Clear();
+            foreach (var item in models)
+            {
+                AvailableModels.Add(item);
+            }
+
+            var languages = _settings.Current.Languages;
+            var target = string.Equals(languages.Primary, "en", StringComparison.OrdinalIgnoreCase)
+                ? languages.Secondary
+                : languages.Primary;
+            var prompt = new TranslationPrompt(
+                $"Traduce el texto del usuario al idioma {target}. Devuelve solo la traducción, sin explicaciones.",
+                "Hello");
+
+            var translated = new StringBuilder();
+            await foreach (var fragment in provider.StreamTranslationAsync(prompt, Model.Trim()))
+            {
+                translated.Append(fragment);
+            }
+
+            _logger.Info(
+                $"connection test ok model={LogSanitizer.SingleLine(Model)} target={target} " +
+                $"result={LogSanitizer.DescribeText(translated.ToString())}");
+            ConnectionMessage = $"Conexión correcta. Prueba: {translated}";
         }
         catch (TranslationException exception)
         {
