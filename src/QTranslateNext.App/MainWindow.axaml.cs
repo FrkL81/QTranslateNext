@@ -85,6 +85,8 @@ public partial class MainWindow : Window
         _viewModel.IsCompact = compact;
     }
 
+    public void FocusSource() => SourceTextBox.Focus();
+
     private void OnKeyDown(object? sender, KeyEventArgs eventArgs)
     {
         if (eventArgs.Key == Key.Escape)

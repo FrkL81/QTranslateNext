@@ -63,8 +63,10 @@ internal static class DependencyInjection
         services.AddSingleton<IHistoryRepository>(sp => sp.GetRequiredService<SqliteTranslationStore>());
         services.AddSingleton<ITranslationOrchestrator, TranslationOrchestrator>();
 
-        services.AddSingleton<AvaloniaClipboardService>();
-        services.AddSingleton<IClipboardService>(sp => sp.GetRequiredService<AvaloniaClipboardService>());
+        services.AddSingleton<IClipboardService, Win32ClipboardService>();
+        services.AddSingleton<ISelectionCaptureService, Win32SelectionCaptureService>();
+        services.AddSingleton<IHotkeyService, Win32HotkeyService>();
+        services.AddSingleton<WindowsStartupService>();
         services.AddSingleton<MainWindowViewModel>();
         services.AddSingleton<MainWindow>();
         services.AddTransient<SettingsViewModel>();
