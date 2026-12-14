@@ -206,6 +206,18 @@ public sealed class TranslationOrchestrator : ITranslationOrchestrator
                 partial?.Report(accumulated.ToString());
             }
         }
+        catch (TranslationException ex) when (ex.Kind == TranslationErrorKind.Cancelled)
+        {
+            if (inactivity.IsCancellationRequested && !cancellationToken.IsCancellationRequested)
+            {
+                throw new TranslationException(
+                    TranslationErrorKind.Timeout,
+                    $"El proveedor no envió fragmentos durante {timeout.TotalSeconds:0} segundos.");
+            }
+
+            // El proveedor informa de Cancelled; la API del orquestador usa la cancelación estándar.
+            throw new OperationCanceledException(ex.Message, ex, cancellationToken);
+        }
         catch (OperationCanceledException)
             when (inactivity.IsCancellationRequested && !cancellationToken.IsCancellationRequested)
         {
