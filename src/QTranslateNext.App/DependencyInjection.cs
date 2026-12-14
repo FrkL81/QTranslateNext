@@ -67,6 +67,7 @@ internal static class DependencyInjection
         services.AddSingleton<IClipboardService>(sp => sp.GetRequiredService<AvaloniaClipboardService>());
         services.AddSingleton<MainWindowViewModel>();
         services.AddSingleton<MainWindow>();
+        services.AddTransient<SettingsViewModel>();
 
         return services.BuildServiceProvider();
     }

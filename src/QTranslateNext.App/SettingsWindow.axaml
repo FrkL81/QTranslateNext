@@ -1,0 +1,132 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="QTranslateNext.App.SettingsWindow"
+        Width="580" Height="540" MinWidth="460" MinHeight="420"
+        WindowStartupLocation="CenterOwner"
+        Title="Ajustes de QTranslateNext">
+
+  <DockPanel>
+
+    <Border DockPanel.Dock="Bottom" Padding="10,8"
+            BorderBrush="{DynamicResource SystemControlForegroundBaseLowBrush}"
+            BorderThickness="0,1,0,0">
+      <DockPanel>
+        <TextBlock Text="{Binding ConnectionMessage}" DockPanel.Dock="Left"
+                   VerticalAlignment="Center" TextWrapping="Wrap" MaxWidth="330"
+                   FontSize="11" Margin="0,0,10,0" />
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+          <Button Content="Guardar" Command="{Binding SaveCommand}" />
+          <Button Content="Cancelar" Command="{Binding CancelCommand}" />
+        </StackPanel>
+      </DockPanel>
+    </Border>
+
+    <TabControl Margin="10">
+
+      <TabItem Header="Conexión">
+        <ScrollViewer>
+          <StackPanel Spacing="8" Margin="6">
+            <TextBlock Text="Endpoint compatible con OpenAI (sin clave ni modelo por defecto)" FontSize="11" Opacity="0.7" />
+            <TextBox Text="{Binding Endpoint}" Watermark="http://localhost:11434/v1" />
+
+            <TextBlock Text="Clave API (se guarda cifrada con DPAPI, nunca en settings.json)" FontSize="11" Opacity="0.7" />
+            <TextBox Text="{Binding ApiKey}" PasswordChar="*" Watermark="Opcional con proveedores locales" />
+
+            <TextBlock Text="Modelo" FontSize="11" Opacity="0.7" />
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <TextBox Text="{Binding Model}" Width="260" />
+              <ComboBox Width="180" ItemsSource="{Binding AvailableModels}"
+                        PlaceholderText="Modelos disponibles" />
+            </StackPanel>
+
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <Button Content="Listar modelos" Command="{Binding ListModelsCommand}"
+                      IsEnabled="{Binding !IsTestingConnection}" />
+              <Button Content="Probar conexión" Command="{Binding TestConnectionCommand}"
+                      IsEnabled="{Binding !IsTestingConnection}" />
+            </StackPanel>
+
+            <TextBlock Text="Privacidad: con proveedores remotos el texto se envía a ese endpoint. Con un proveedor local no sale del equipo."
+                       TextWrapping="Wrap" FontSize="11" Opacity="0.8" Margin="0,10,0,0" />
+          </StackPanel>
+        </ScrollViewer>
+      </TabItem>
+
+      <TabItem Header="Idiomas y perfil">
+        <StackPanel Spacing="8" Margin="6">
+          <TextBlock Text="Idioma principal" />
+          <ComboBox ItemsSource="{Binding LanguageOptions}" SelectedItem="{Binding PrimaryLanguage}" />
+          <TextBlock Text="Idioma secundario" />
+          <ComboBox ItemsSource="{Binding LanguageOptions}" SelectedItem="{Binding SecondaryLanguage}" />
+          <TextBlock Text="Perfil actual" />
+          <ComboBox ItemsSource="{Binding Profiles}" SelectedItem="{Binding CurrentProfile}" />
+        </StackPanel>
+      </TabItem>
+
+      <TabItem Header="Apariencia">
+        <StackPanel Spacing="8" Margin="6">
+          <TextBlock Text="Tema" />
+          <ComboBox ItemsSource="{Binding Themes}" SelectedItem="{Binding Theme}" />
+          <CheckBox Content="Copiar el resultado automáticamente" IsChecked="{Binding AutoCopyResult}" />
+          <CheckBox Content="Siempre encima" IsChecked="{Binding AlwaysOnTop}" />
+          <TextBlock Text="Posición al aparecer" />
+          <ComboBox ItemsSource="{Binding Placements}" SelectedItem="{Binding Placement}" />
+        </StackPanel>
+      </TabItem>
+
+      <TabItem Header="Ventana y bandeja">
+        <StackPanel Spacing="8" Margin="6">
+          <CheckBox Content="Cerrar (X) minimiza a la bandeja" IsChecked="{Binding CloseToTray}" />
+          <CheckBox Content="Minimizar a la bandeja" IsChecked="{Binding MinimizeToTray}" />
+          <CheckBox Content="Iniciar con Windows" IsChecked="{Binding StartWithSystem}" />
+          <CheckBox Content="Iniciar minimizada en la bandeja" IsChecked="{Binding StartMinimized}" />
+        </StackPanel>
+      </TabItem>
+
+      <TabItem Header="Atajos">
+        <StackPanel Spacing="8" Margin="6">
+          <TextBlock Text="Traducir selección" />
+          <TextBox Text="{Binding TranslateSelectionHotkey}" />
+          <TextBlock Text="Mostrar/ocultar ventana" />
+          <TextBox Text="{Binding ToggleWindowHotkey}" />
+          <CheckBox Content="Doble copia (Ctrl+C dos veces)" IsChecked="{Binding DoubleCopyEnabled}" />
+          <TextBlock Text="Intervalo de doble copia (ms)" />
+          <TextBox Text="{Binding DoubleCopyIntervalMs}" />
+          <CheckBox Content="Restaurar el portapapeles tras capturar selección" IsChecked="{Binding RestoreClipboard}" />
+          <CheckBox Content="Usar el portapapeles si no hay selección" IsChecked="{Binding UseClipboardFallback}" />
+        </StackPanel>
+      </TabItem>
+
+      <TabItem Header="Historial y errores">
+        <ScrollViewer>
+          <StackPanel Spacing="8" Margin="6">
+            <CheckBox Content="Guardar historial y caché" IsChecked="{Binding SaveTranslations}" />
+            <TextBlock Text="Máximo de entradas" />
+            <TextBox Text="{Binding MaxEntries}" />
+            <CheckBox Content="Un reintento automático en errores de red, tiempo de espera y límite de uso"
+                      IsChecked="{Binding RetryOnce}" />
+            <TextBlock Text="Tiempo de inactividad (segundos)" />
+            <TextBox Text="{Binding InactivityTimeoutSeconds}" />
+            <TextBlock Text="Proveedor alternativo (opcional)" />
+            <TextBox Text="{Binding FallbackProvider}" />
+            <TextBlock Text="Tamaño de cada parte al traducir por partes" />
+            <TextBox Text="{Binding ChunkFallbackChars}" />
+          </StackPanel>
+        </ScrollViewer>
+      </TabItem>
+
+      <TabItem Header="Datos">
+        <StackPanel Spacing="8" Margin="6">
+          <TextBlock Text="Carpeta de datos" />
+          <TextBlock Text="{Binding DataFolder}" TextWrapping="Wrap" FontSize="11" Opacity="0.8" />
+          <Button Content="Abrir carpeta de datos" Command="{Binding OpenDataFolderCommand}" />
+          <TextBlock Text="Claves cifradas en:" TextWrapping="Wrap" FontSize="11" Opacity="0.8" />
+          <TextBlock Text="{Binding SecretLocation}" TextWrapping="Wrap" FontSize="11" Opacity="0.8" />
+          <TextBlock Text="Edita terminología.json y los archivos de prompts a mano; la app no incluye editor visual en el MVP."
+                     TextWrapping="Wrap" FontSize="11" />
+        </StackPanel>
+      </TabItem>
+
+    </TabControl>
+  </DockPanel>
+</Window>

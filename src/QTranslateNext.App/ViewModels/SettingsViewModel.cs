@@ -1,0 +1,230 @@
+using System.Collections.ObjectModel;
+using System.Diagnostics;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using QTranslateNext.Core.Abstractions;
+using QTranslateNext.Core.Models;
+using QTranslateNext.Infrastructure.Storage;
+
+namespace QTranslateNext.App.ViewModels;
+
+/// <summary>Estado editable de la ventana de ajustes (spec §3.5, H6).</summary>
+public partial class SettingsViewModel : ObservableObject
+{
+    private const string ApiKeySecretName = "OpenAICompatible:ApiKey";
+
+    private readonly ISettingsService _settings;
+    private readonly ISecretStore _secrets;
+    private readonly IProviderRegistry _providers;
+    private readonly UserDataPaths _paths;
+    private readonly string? _originalApiKey;
+
+    public SettingsViewModel(
+        ISettingsService settings,
+        ISecretStore secrets,
+        IProviderRegistry providers,
+        UserDataPaths paths)
+    {
+        _settings = settings;
+        _secrets = secrets;
+        _providers = providers;
+        _paths = paths;
+        _originalApiKey = secrets.Get(ApiKeySecretName);
+
+        var current = settings.Current;
+        Endpoint = current.Provider.Endpoint ?? string.Empty;
+        Model = current.Provider.Model;
+        ApiKey = _originalApiKey ?? string.Empty;
+        PrimaryLanguage = current.Languages.Primary;
+        SecondaryLanguage = current.Languages.Secondary;
+        CurrentProfile = current.CurrentProfile;
+        Theme = current.Ui.Theme;
+        CloseToTray = current.Ui.CloseToTray;
+        MinimizeToTray = current.Ui.MinimizeToTray;
+        StartWithSystem = current.Ui.StartWithSystem;
+        StartMinimized = current.Ui.StartMinimized;
+        AlwaysOnTop = current.Ui.AlwaysOnTop;
+        Placement = current.Ui.Placement;
+        AutoCopyResult = current.Ui.AutoCopyResult;
+        TranslateSelectionHotkey = current.Hotkeys.TranslateSelection;
+        ToggleWindowHotkey = current.Hotkeys.ToggleWindow;
+        DoubleCopyEnabled = current.Hotkeys.DoubleCopyEnabled;
+        DoubleCopyIntervalMs = current.Hotkeys.DoubleCopyIntervalMs;
+        RestoreClipboard = current.Hotkeys.RestoreClipboard;
+        UseClipboardFallback = current.Hotkeys.UseClipboardFallback;
+        SaveTranslations = current.Storage.SaveTranslations;
+        MaxEntries = current.Storage.MaxEntries;
+        RetryOnce = current.Errors.RetryOnce;
+        InactivityTimeoutSeconds = current.Errors.InactivityTimeoutSeconds;
+        FallbackProvider = current.Errors.FallbackProvider ?? string.Empty;
+        ChunkFallbackChars = current.Errors.ChunkFallbackChars;
+    }
+
+    [ObservableProperty] private string endpoint = string.Empty;
+    [ObservableProperty] private string model = string.Empty;
+    [ObservableProperty] private string apiKey = string.Empty;
+    [ObservableProperty] private string primaryLanguage = "es";
+    [ObservableProperty] private string secondaryLanguage = "en";
+    [ObservableProperty] private string currentProfile = "Standard";
+    [ObservableProperty] private ThemeMode theme;
+    [ObservableProperty] private bool closeToTray;
+    [ObservableProperty] private bool minimizeToTray;
+    [ObservableProperty] private bool startWithSystem;
+    [ObservableProperty] private bool startMinimized;
+    [ObservableProperty] private bool alwaysOnTop;
+    [ObservableProperty] private WindowPlacement placement;
+    [ObservableProperty] private bool autoCopyResult;
+    [ObservableProperty] private string translateSelectionHotkey = "Ctrl+Alt+Q";
+    [ObservableProperty] private string toggleWindowHotkey = "Ctrl+Alt+Space";
+    [ObservableProperty] private bool doubleCopyEnabled;
+    [ObservableProperty] private int doubleCopyIntervalMs;
+    [ObservableProperty] private bool restoreClipboard;
+    [ObservableProperty] private bool useClipboardFallback;
+    [ObservableProperty] private bool saveTranslations;
+    [ObservableProperty] private int maxEntries;
+    [ObservableProperty] private bool retryOnce;
+    [ObservableProperty] private int inactivityTimeoutSeconds;
+    [ObservableProperty] private string fallbackProvider = string.Empty;
+    [ObservableProperty] private int chunkFallbackChars;
+    [ObservableProperty] private string connectionMessage = string.Empty;
+    [ObservableProperty] private bool isTestingConnection;
+
+    public IReadOnlyList<string> LanguageOptions { get; } =
+        ["es", "en", "pt-BR", "fr", "de", "it", "zh-Hans"];
+
+    public IReadOnlyList<string> Profiles { get; } =
+        ["Standard", "Technical", "Programming", "Academic", "Informal"];
+
+    public IReadOnlyList<ThemeMode> Themes { get; } = Enum.GetValues<ThemeMode>();
+
+    public IReadOnlyList<WindowPlacement> Placements { get; } = Enum.GetValues<WindowPlacement>();
+
+    public ObservableCollection<string> AvailableModels { get; } = [];
+
+    public string DataFolder => _paths.Root;
+
+    public string SecretLocation => _secrets.Location;
+
+    public event EventHandler? Saved;
+
+    public event EventHandler? Closed;
+
+    [RelayCommand]
+    private async Task SaveAsync()
+    {
+        var current = _settings.Current;
+        var updated = current with
+        {
+            Languages = new LanguageSettings(PrimaryLanguage, SecondaryLanguage),
+            Provider = new ProviderSettings(
+                current.Provider.Name, Model, string.IsNullOrWhiteSpace(Endpoint) ? null : Endpoint.Trim()),
+            Hotkeys = new HotkeySettings(
+                TranslateSelectionHotkey, ToggleWindowHotkey, DoubleCopyEnabled,
+                DoubleCopyIntervalMs, RestoreClipboard, UseClipboardFallback),
+            Ui = current.Ui with
+            {
+                Theme = Theme,
+                CloseToTray = CloseToTray,
+                MinimizeToTray = MinimizeToTray,
+                StartWithSystem = StartWithSystem,
+                StartMinimized = StartMinimized,
+                AlwaysOnTop = AlwaysOnTop,
+                Placement = Placement,
+                AutoCopyResult = AutoCopyResult
+            },
+            Storage = new StorageSettings(SaveTranslations, MaxEntries),
+            Errors = new ErrorSettings(
+                RetryOnce, InactivityTimeoutSeconds,
+                string.IsNullOrWhiteSpace(FallbackProvider) ? null : FallbackProvider.Trim(),
+                ChunkFallbackChars),
+            CurrentProfile = CurrentProfile
+        };
+
+        if (!string.IsNullOrEmpty(ApiKey))
+        {
+            _secrets.Set(ApiKeySecretName, ApiKey);
+        }
+        else if (_originalApiKey is not null)
+        {
+            _secrets.Remove(ApiKeySecretName);
+        }
+
+        await _settings.SaveAsync(updated);
+        Saved?.Invoke(this, EventArgs.Empty);
+    }
+
+    [RelayCommand]
+    private void Cancel() => Closed?.Invoke(this, EventArgs.Empty);
+
+    [RelayCommand]
+    private async Task ListModelsAsync()
+    {
+        IsTestingConnection = true;
+        ConnectionMessage = "Consultando modelos…";
+        try
+        {
+            // El proveedor lee la configuración del servicio; se guardan los cambios del formulario primero.
+            await SaveAsync();
+            var provider = _providers.Get(_settings.Current.Provider.Name);
+            var models = await provider.ListModelsAsync();
+            AvailableModels.Clear();
+            foreach (var item in models)
+            {
+                AvailableModels.Add(item);
+            }
+
+            ConnectionMessage = models.Count == 0
+                ? "El proveedor no devolvió modelos."
+                : $"{models.Count} modelo(s) disponible(s).";
+        }
+        catch (TranslationException exception)
+        {
+            ConnectionMessage = exception.Message;
+        }
+        catch (Exception exception)
+        {
+            ConnectionMessage = $"No se pudo conectar: {exception.Message}";
+        }
+        finally
+        {
+            IsTestingConnection = false;
+        }
+    }
+
+    [RelayCommand]
+    private async Task TestConnectionAsync()
+    {
+        IsTestingConnection = true;
+        ConnectionMessage = "Probando conexión…";
+        try
+        {
+            await SaveAsync();
+            var provider = _providers.Get(_settings.Current.Provider.Name);
+            var available = await provider.IsAvailableAsync();
+            ConnectionMessage = available
+                ? "Conexión correcta. Guarda los cambios para aplicar el modelo."
+                : "El proveedor no está disponible. Revisa el endpoint y la clave.";
+        }
+        catch (TranslationException exception)
+        {
+            ConnectionMessage = exception.Message;
+        }
+        catch (Exception exception)
+        {
+            ConnectionMessage = $"No se pudo conectar: {exception.Message}";
+        }
+        finally
+        {
+            IsTestingConnection = false;
+        }
+    }
+
+    [RelayCommand]
+    private void OpenDataFolder()
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            Process.Start("explorer.exe", _paths.Root);
+        }
+    }
+}

@@ -1,4 +1,5 @@
 using Avalonia;
+using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
 using Avalonia.Styling;
@@ -27,7 +28,7 @@ public partial class App : Application
             Services.GetRequiredService<AvaloniaClipboardService>().Bind(window);
 
             var viewModel = Services.GetRequiredService<MainWindowViewModel>();
-            viewModel.OpenSettingsRequested += (_, _) => OpenSettings();
+            viewModel.OpenSettingsRequested += (_, _) => OpenSettings(window);
         }
 
         base.OnFrameworkInitializationCompleted();
@@ -43,8 +44,12 @@ public partial class App : Application
         };
     }
 
-    private static void OpenSettings()
+    private void OpenSettings(Window owner)
     {
-        // H6 añade la ventana de ajustes; el evento ya está cableado.
+        var viewModel = Services.GetRequiredService<SettingsViewModel>();
+        viewModel.Saved += (_, _) => ApplyTheme(
+            Services.GetRequiredService<ISettingsService>().Current.Ui.Theme);
+        var settingsWindow = new SettingsWindow(viewModel);
+        settingsWindow.ShowDialog(owner);
     }
 }
