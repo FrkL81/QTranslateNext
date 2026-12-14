@@ -8,6 +8,12 @@ namespace QTranslateNext.Core.Abstractions;
 /// </summary>
 public interface ITerminologyService
 {
+    /// <summary>
+    /// Carga (o recarga) el diccionario en memoria antes de usar FindMatches.
+    /// Añadido respecto a contracts §3.2: FindMatches es síncrono y necesita una instantánea ya cargada.
+    /// </summary>
+    Task ReloadAsync(CancellationToken cancellationToken = default);
+
     IReadOnlyList<TermEntry> FindMatches(
         string text,
         string sourceLang,
