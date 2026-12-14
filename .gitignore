@@ -1,0 +1,63 @@
+# Documentación de proyecto (fuente de verdad, NO se versiona según orden_001.md)
+docs/
+
+# Compilación
+bin/
+obj/
+[Dd]ebug/
+[Rr]elease/
+x64/
+x86/
+[Aa][Rr][Mm]/
+[Aa][Rr][Mm]64/
+build/
+bld/
+[Bb]in/
+[Oo]bj/
+[Ll]og/
+[Ll]ogs/
+
+# Visual Studio / Rider / IDE
+.vs/
+.idea/
+*.suo
+*.user
+*.userosscache
+*.sln.docstates
+*.vspscc
+*.vssscc
+*.pidb
+*.svclog
+*.scc
+
+# Pruebas
+TestResults/
+*.trx
+*.coverage
+coverage*.json
+coverage*.xml
+
+# Bases de datos y datos de usuario (nunca se versionan)
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite3
+
+# Secretos y secretos locales
+*.pfx
+*.snk
+appsettings.Development.json
+appsettings.Local.json
+.env
+
+# NuGet
+*.nupkg
+*.snupkg
+.nuget/
+packages/
+
+# Sistema operativo
+Thumbs.db
+Desktop.ini
+.DS_Store
