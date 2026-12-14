@@ -72,6 +72,7 @@ internal static class DependencyInjection
 
         services.AddSingleton<IClipboardService, Win32ClipboardService>();
         services.AddSingleton<ISelectionCaptureService, Win32SelectionCaptureService>();
+        services.AddSingleton<TriggerCoordinator>();
         services.AddSingleton<IHotkeyService, Win32HotkeyService>();
         services.AddSingleton<WindowsStartupService>();
         services.AddSingleton<HistoryViewModel>();

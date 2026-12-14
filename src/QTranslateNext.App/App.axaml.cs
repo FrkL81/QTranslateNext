@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
@@ -8,6 +7,7 @@ using Avalonia.Platform;
 using Avalonia.Styling;
 using Avalonia.Threading;
 using Microsoft.Extensions.DependencyInjection;
+using QTranslateNext.App.Services;
 using QTranslateNext.App.ViewModels;
 using QTranslateNext.Core.Abstractions;
 using QTranslateNext.Core.Models;
@@ -158,42 +158,53 @@ public partial class App : Application
         MainWindow window,
         MainWindowViewModel viewModel)
     {
-        var log = AppLog.Current;
-        var stopwatch = Stopwatch.StartNew();
-        log.Info($"trigger received kind={kind} {ThreadInfo.Current()}");
-
         if (kind == TriggerKind.ToggleWindow)
         {
             ToggleWindow(window);
             return;
         }
 
-        // Orden actual (a diagnosticar en F1): la ventana se muestra ANTES de capturar.
-        log.Info($"window show requested BEFORE capture kind={kind} elapsedMs={stopwatch.ElapsedMilliseconds}");
-        window.Show();
-        if (window.WindowState == AvaloniaWindowState.Minimized)
+        try
         {
-            window.WindowState = AvaloniaWindowState.Normal;
+            var coordinator = Services.GetRequiredService<TriggerCoordinator>();
+            var result = await coordinator.HandleAsync(kind, new AvaloniaTriggerWindow(window));
+
+            if (result.HasText)
+            {
+                viewModel.SetSourceAndTranslate(result.Text!);
+            }
+            else
+            {
+                viewModel.SourceText = string.Empty;
+                viewModel.StatusText = "No se detectó texto seleccionado";
+            }
+        }
+        catch (Exception exception)
+        {
+            GlobalExceptionHandlers.Record("OnTriggered", exception);
+        }
+    }
+
+    /// <summary>Adapta MainWindow a la interfaz usada por TriggerCoordinator.</summary>
+    private sealed class AvaloniaTriggerWindow : ITriggerWindow
+    {
+        private readonly MainWindow _window;
+
+        public AvaloniaTriggerWindow(MainWindow window) => _window = window;
+
+        public void RestoreFromMinimized()
+        {
+            if (_window.WindowState == AvaloniaWindowState.Minimized)
+            {
+                _window.WindowState = AvaloniaWindowState.Normal;
+            }
         }
 
-        window.Activate();
-        log.Info($"window activated BEFORE capture kind={kind} elapsedMs={stopwatch.ElapsedMilliseconds}");
+        public void Show() => _window.Show();
 
-        var capture = Services.GetRequiredService<ISelectionCaptureService>();
-        var text = await capture.CaptureAsync(kind);
-        log.Info(
-            $"capture completed kind={kind} result={LogSanitizer.DescribeText(text)} " +
-            $"elapsedMs={stopwatch.ElapsedMilliseconds}");
+        public void Activate() => _window.Activate();
 
-        if (!string.IsNullOrWhiteSpace(text))
-        {
-            viewModel.SetSourceAndTranslate(text);
-        }
-        else
-        {
-            viewModel.SourceText = string.Empty;
-            window.FocusSource();
-        }
+        public void FocusSource() => _window.FocusSource();
     }
 
     private void SetupTray(
