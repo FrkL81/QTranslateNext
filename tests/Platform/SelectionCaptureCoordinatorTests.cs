@@ -84,6 +84,51 @@ public sealed class SelectionCaptureCoordinatorTests
     }
 
     [Fact]
+    public async Task DoubleCopy_Accepts_Content_Already_Changed_Since_First_Copy()
+    {
+        var clipboard = new FakeClipboard("texto anterior");
+        clipboard.SetTextFromSource("texto copiado por segunda vez");
+        var logger = new RecordingLogger();
+        var state = new DoubleCopyState();
+        state.MarkTrigger(firstCounter: 100, triggerCounter: 101);
+
+        var coordinator = new SelectionCaptureCoordinator(
+            clipboard, new FakeKeyboard(), new FakeScheduler(),
+            new FakeSettingsService(), logger, state);
+
+        var result = await coordinator.CaptureAsync(TriggerKind.DoubleCopy);
+
+        Assert.Equal("texto copiado por segunda vez", result);
+        Assert.Contains(logger.Lines, line => line.Contains("changed=True", StringComparison.Ordinal));
+        Assert.False(state.TryGetTrigger(out _, out _));
+    }
+
+    [Fact]
+    public async Task DoubleCopy_Waits_For_The_New_Clipboard_Content()
+    {
+        var clipboard = new FakeClipboard("contenido anterior");
+        var scheduler = new FakeScheduler();
+        var logger = new RecordingLogger();
+        var state = new DoubleCopyState();
+        state.MarkTrigger(firstCounter: 100, triggerCounter: 100);
+        scheduler.OnDelay = () => clipboard.SetTextFromSource("contenido nuevo");
+
+        var coordinator = new SelectionCaptureCoordinator(
+            clipboard, new FakeKeyboard(), scheduler,
+            new FakeSettingsService(), logger, state)
+        {
+            DoubleCopyTimeout = TimeSpan.FromMilliseconds(80)
+        };
+
+        var result = await coordinator.CaptureAsync(TriggerKind.DoubleCopy);
+
+        Assert.Equal("contenido nuevo", result);
+        Assert.DoesNotContain("contenido anterior", result, StringComparison.Ordinal);
+        Assert.Contains(logger.Lines, line => line.Contains("baseline=100", StringComparison.Ordinal));
+        Assert.Contains(logger.Lines, line => line.Contains("changed=True", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public async Task Returns_Null_Without_Text_Unless_Fallback_Is_Enabled()
     {
         var clipboard = new FakeClipboard(" texto antiguo ");

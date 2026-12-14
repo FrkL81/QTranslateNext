@@ -27,6 +27,8 @@ public sealed class Win32HotkeyService : IHotkeyService
 
     private readonly object _sync = new();
     private readonly IAppLogger _logger;
+    private readonly IClipboardService _clipboard;
+    private readonly DoubleCopyState _doubleCopyState;
     private NativeMethods.WindowProc? _windowProc;
     private NativeMethods.KeyboardHookProc? _hookProc;
     private Thread? _thread;
@@ -39,8 +41,13 @@ public sealed class Win32HotkeyService : IHotkeyService
     private DateTime _lastCtrlC = DateTime.MinValue;
     private volatile bool _paused;
 
-    public Win32HotkeyService(IAppLogger? logger = null)
+    public Win32HotkeyService(
+        IClipboardService clipboard,
+        DoubleCopyState doubleCopyState,
+        IAppLogger? logger = null)
     {
+        _clipboard = clipboard;
+        _doubleCopyState = doubleCopyState;
         _logger = logger ?? AppLog.Current;
     }
 
@@ -70,6 +77,7 @@ public sealed class Win32HotkeyService : IHotkeyService
             _settings = settings;
             _errors.Clear();
             _lastCtrlC = DateTime.MinValue;
+            _doubleCopyState.ClearTrigger();
             _paused = false;
         }
 
@@ -270,11 +278,12 @@ public sealed class Win32HotkeyService : IHotkeyService
     {
         try
         {
-            ProcessKeyboardHook(nCode, wParam, lParam);
+            ObserveKeyboardHook(nCode, wParam, lParam);
         }
         catch (Exception exception)
         {
-            // Un hook jamás debe lanzar excepciones hacia el sistema.
+            // Un hook jamás debe lanzar excepciones hacia el sistema; el registro
+            // ocurre fuera del camino normal del teclado.
             _logger.Error("keyboard hook failure", exception);
         }
 
@@ -282,7 +291,8 @@ public sealed class Win32HotkeyService : IHotkeyService
         return NativeMethods.CallNextHookEx(_hook, nCode, wParam, lParam);
     }
 
-    private void ProcessKeyboardHook(int nCode, IntPtr wParam, IntPtr lParam)
+    /// <summary>Solo anota la pulsación y la publica en el pool de hilos.</summary>
+    private void ObserveKeyboardHook(int nCode, IntPtr wParam, IntPtr lParam)
     {
         if (nCode < 0 || wParam != (IntPtr)WmKeyDown)
         {
@@ -291,24 +301,66 @@ public sealed class Win32HotkeyService : IHotkeyService
 
         var keyboard = Marshal.PtrToStructure<NativeMethods.KeyboardHookStruct>(lParam);
         var preferences = _settings;
-
-        if (keyboard.VirtualKeyCode == VkC &&
-            (NativeMethods.GetAsyncKeyState(VkControl) & 0x8000) != 0 &&
-            preferences is { DoubleCopyEnabled: true } &&
-            !_paused)
+        if (keyboard.VirtualKeyCode != VkC ||
+            (NativeMethods.GetAsyncKeyState(VkControl) & 0x8000) == 0 ||
+            preferences is not { DoubleCopyEnabled: true } ||
+            _paused)
         {
-            var now = DateTime.UtcNow;
-            if (_lastCtrlC != DateTime.MinValue &&
-                (now - _lastCtrlC).TotalMilliseconds <= preferences.DoubleCopyIntervalMs)
+            return;
+        }
+
+        var observedAt = DateTime.UtcNow;
+        ThreadPool.QueueUserWorkItem(_ => OnCtrlCObserved(observedAt));
+    }
+
+    /// <summary>Trabajo real fuera del hook: contadores, temporización y evento.</summary>
+    private void OnCtrlCObserved(DateTime observedAt)
+    {
+        var settings = _settings;
+        if (settings is not { DoubleCopyEnabled: true } || _paused)
+        {
+            return;
+        }
+
+        var counter = _clipboard.GetChangeCounter();
+        bool isDouble;
+        long firstCounter;
+
+        lock (_sync)
+        {
+            isDouble = _lastCtrlC != DateTime.MinValue &&
+                (observedAt - _lastCtrlC).TotalMilliseconds <= settings.DoubleCopyIntervalMs;
+            firstCounter = _doubleCopyState.HasFirst
+                ? _doubleCopyState.FirstCounter
+                : counter;
+
+            if (isDouble)
             {
+                _doubleCopyState.MarkTrigger(firstCounter, counter);
                 _lastCtrlC = DateTime.MinValue;
-                _logger.Info($"double copy detected at {now:O} {ThreadInfo.Current()}");
-                Triggered?.Invoke(this, TriggerKind.DoubleCopy);
             }
             else
             {
-                _lastCtrlC = now;
+                _doubleCopyState.MarkFirst(counter);
+                _lastCtrlC = observedAt;
             }
+        }
+
+        if (!isDouble)
+        {
+            return;
+        }
+
+        _logger.Info(
+            $"double copy detected at {observedAt:O} firstCounter={firstCounter} " +
+            $"triggerCounter={counter} {ThreadInfo.Current()}");
+        try
+        {
+            Triggered?.Invoke(this, TriggerKind.DoubleCopy);
+        }
+        catch (Exception exception)
+        {
+            _logger.Error("double copy event handler failed", exception);
         }
     }
 

@@ -16,13 +16,15 @@ public sealed class Win32SelectionCaptureService : ISelectionCaptureService
     public Win32SelectionCaptureService(
         IClipboardService clipboard,
         ISettingsService settings,
+        DoubleCopyState doubleCopyState,
         IAppLogger? logger = null)
         : this(new SelectionCaptureCoordinator(
             clipboard,
             new Win32KeyboardSimulator(),
             new TaskCaptureScheduler(),
             settings,
-            logger))
+            logger,
+            doubleCopyState))
     {
     }
 

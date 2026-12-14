@@ -17,6 +17,7 @@ public sealed class SelectionCaptureCoordinator
     private readonly IKeyboardSimulator _keyboard;
     private readonly ICaptureScheduler _scheduler;
     private readonly ISettingsService _settings;
+    private readonly DoubleCopyState _doubleCopyState;
     private readonly IAppLogger _logger;
 
     public SelectionCaptureCoordinator(
@@ -24,12 +25,14 @@ public sealed class SelectionCaptureCoordinator
         IKeyboardSimulator keyboard,
         ICaptureScheduler scheduler,
         ISettingsService settings,
-        IAppLogger? logger = null)
+        IAppLogger? logger = null,
+        DoubleCopyState? doubleCopyState = null)
     {
         _clipboard = clipboard;
         _keyboard = keyboard;
         _scheduler = scheduler;
         _settings = settings;
+        _doubleCopyState = doubleCopyState ?? new DoubleCopyState();
         _logger = logger ?? AppLog.Current;
     }
 
@@ -38,6 +41,8 @@ public sealed class SelectionCaptureCoordinator
     public TimeSpan FirstCopyTimeout { get; init; } = TimeSpan.FromMilliseconds(800);
 
     public TimeSpan SecondCopyTimeout { get; init; } = TimeSpan.FromMilliseconds(400);
+
+    public TimeSpan DoubleCopyTimeout { get; init; } = TimeSpan.FromMilliseconds(400);
 
     public async Task<string?> CaptureAsync(
         TriggerKind kind,
@@ -50,13 +55,22 @@ public sealed class SelectionCaptureCoordinator
 
         if (kind == TriggerKind.DoubleCopy)
         {
-            // F4 sustituye esta lectura directa por una espera del contador.
-            var counter = _clipboard.GetChangeCounter();
-            var immediate = await _clipboard.ReadTextAsync(cancellationToken);
+            var doubleStopwatch = Stopwatch.StartNew();
+            var hasTriggerState = _doubleCopyState.TryGetTrigger(
+                out var firstCounter,
+                out var triggerCounter);
+            var baseline = hasTriggerState ? firstCounter : _clipboard.GetChangeCounter();
+            _doubleCopyState.ClearTrigger();
+
+            var doubleChanged = await WaitForCounterChangeAsync(baseline, DoubleCopyTimeout, cancellationToken);
+            var after = _clipboard.GetChangeCounter();
+            var doubleCaptured = await _clipboard.ReadTextAsync(cancellationToken);
             _logger.Info(
-                $"capture DoubleCopy synchronous read counter={counter} " +
-                $"result={LogSanitizer.DescribeText(immediate)}");
-            return immediate;
+                $"capture DoubleCopy baseline={baseline} triggerCounter={triggerCounter} " +
+                $"counterAfter={after} changed={doubleChanged} " +
+                $"result={LogSanitizer.DescribeText(doubleCaptured)} " +
+                $"elapsedMs={doubleStopwatch.ElapsedMilliseconds}");
+            return doubleCaptured;
         }
 
         var stopwatch = Stopwatch.StartNew();

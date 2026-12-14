@@ -71,6 +71,7 @@ internal static class DependencyInjection
         services.AddSingleton<ITranslationOrchestrator, TranslationOrchestrator>();
 
         services.AddSingleton<IClipboardService, Win32ClipboardService>();
+        services.AddSingleton<DoubleCopyState>();
         services.AddSingleton<ISelectionCaptureService, Win32SelectionCaptureService>();
         services.AddSingleton<TriggerCoordinator>();
         services.AddSingleton<IHotkeyService, Win32HotkeyService>();
