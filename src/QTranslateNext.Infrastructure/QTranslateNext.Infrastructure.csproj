@@ -17,4 +17,8 @@
     <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.16" />
   </ItemGroup>
 
+  <ItemGroup>
+    <EmbeddedResource Include="Resources\Prompts\*.md" />
+  </ItemGroup>
+
 </Project>
