@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
@@ -9,6 +10,7 @@ using Microsoft.Extensions.DependencyInjection;
 using QTranslateNext.App.ViewModels;
 using QTranslateNext.Core.Abstractions;
 using QTranslateNext.Core.Models;
+using QTranslateNext.Infrastructure.Diagnostics;
 using QTranslateNext.Infrastructure.Platform;
 using System.Runtime.Versioning;
 using AvaloniaWindowState = Avalonia.Controls.WindowState;
@@ -29,6 +31,18 @@ public partial class App : Application
 
     public override void OnFrameworkInitializationCompleted()
     {
+        var log = AppLog.Current;
+        log.Info($"OnFrameworkInitializationCompleted {ThreadInfo.Current()}");
+
+        MainWindowViewModel? errorViewModel = null;
+        GlobalExceptionHandlers.SetStatusReporter(message =>
+        {
+            if (errorViewModel is not null)
+            {
+                errorViewModel.StatusText = message;
+            }
+        });
+
         var settings = Services.GetRequiredService<ISettingsService>();
         _lastAppliedSettings = settings.Current;
         ApplyTheme(settings.Current.Ui.Theme);
@@ -39,13 +53,18 @@ public partial class App : Application
             desktop.MainWindow = window;
 
             var viewModel = Services.GetRequiredService<MainWindowViewModel>();
+            errorViewModel = viewModel;
             viewModel.OpenSettingsRequested += (_, _) => OpenSettings(window);
 
             var hotkeys = Services.GetRequiredService<IHotkeyService>();
             hotkeys.Triggered += (_, kind) =>
                 Dispatcher.UIThread.Post(() => OnTriggered(kind, window, viewModel));
 
-            if (!hotkeys.Start(settings.Current.Hotkeys))
+            var hotkeysStarted = hotkeys.Start(settings.Current.Hotkeys);
+            log.Info(
+                $"hotkeys applied success={hotkeysStarted} translate={settings.Current.Hotkeys.TranslateSelection} " +
+                $"toggle={settings.Current.Hotkeys.ToggleWindow} errors=[{string.Join(" | ", hotkeys.RegistrationErrors)}]");
+            if (!hotkeysStarted)
             {
                 viewModel.StatusText = "Atajo ocupado: " + string.Join("; ", hotkeys.RegistrationErrors);
             }
@@ -109,13 +128,18 @@ public partial class App : Application
         MainWindow window,
         MainWindowViewModel viewModel)
     {
+        var log = AppLog.Current;
+        var stopwatch = Stopwatch.StartNew();
+        log.Info($"trigger received kind={kind} {ThreadInfo.Current()}");
+
         if (kind == TriggerKind.ToggleWindow)
         {
             ToggleWindow(window);
             return;
         }
 
-        // La ventana se muestra ANTES de capturar (spec §9.1, objetivo < 150 ms).
+        // Orden actual (a diagnosticar en F1): la ventana se muestra ANTES de capturar.
+        log.Info($"window show requested BEFORE capture kind={kind} elapsedMs={stopwatch.ElapsedMilliseconds}");
         window.Show();
         if (window.WindowState == AvaloniaWindowState.Minimized)
         {
@@ -123,9 +147,13 @@ public partial class App : Application
         }
 
         window.Activate();
+        log.Info($"window activated BEFORE capture kind={kind} elapsedMs={stopwatch.ElapsedMilliseconds}");
 
         var capture = Services.GetRequiredService<ISelectionCaptureService>();
         var text = await capture.CaptureAsync(kind);
+        log.Info(
+            $"capture completed kind={kind} result={LogSanitizer.DescribeText(text)} " +
+            $"elapsedMs={stopwatch.ElapsedMilliseconds}");
 
         if (!string.IsNullOrWhiteSpace(text))
         {

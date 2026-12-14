@@ -4,6 +4,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using QTranslateNext.Core.Abstractions;
 using QTranslateNext.Core.Models;
+using QTranslateNext.Infrastructure.Diagnostics;
 using QTranslateNext.Infrastructure.Storage;
 
 namespace QTranslateNext.App.ViewModels;
@@ -17,18 +18,21 @@ public partial class SettingsViewModel : ObservableObject
     private readonly ISecretStore _secrets;
     private readonly IProviderRegistry _providers;
     private readonly UserDataPaths _paths;
+    private readonly IAppLogger _logger;
     private readonly string? _originalApiKey;
 
     public SettingsViewModel(
         ISettingsService settings,
         ISecretStore secrets,
         IProviderRegistry providers,
-        UserDataPaths paths)
+        UserDataPaths paths,
+        IAppLogger? logger = null)
     {
         _settings = settings;
         _secrets = secrets;
         _providers = providers;
         _paths = paths;
+        _logger = logger ?? AppLog.Current;
         _originalApiKey = secrets.Get(ApiKeySecretName);
 
         var current = settings.Current;
@@ -102,6 +106,8 @@ public partial class SettingsViewModel : ObservableObject
     public ObservableCollection<string> AvailableModels { get; } = [];
 
     public string DataFolder => _paths.Root;
+
+    public string LogsFolder => _logger.LogDirectory;
 
     public string SecretLocation => _secrets.Location;
 
@@ -179,10 +185,12 @@ public partial class SettingsViewModel : ObservableObject
         }
         catch (TranslationException exception)
         {
+            _logger.Warn($"models list failed: {exception.Message}");
             ConnectionMessage = exception.Message;
         }
         catch (Exception exception)
         {
+            _logger.Error("models list failed unexpectedly.", exception);
             ConnectionMessage = $"No se pudo conectar: {exception.Message}";
         }
         finally
@@ -196,6 +204,7 @@ public partial class SettingsViewModel : ObservableObject
     {
         IsTestingConnection = true;
         ConnectionMessage = "Probando conexión…";
+        _logger.Info("connection test mode=IsAvailableAsync (solo GET /models en esta versión)");
         try
         {
             await SaveAsync();
@@ -207,10 +216,12 @@ public partial class SettingsViewModel : ObservableObject
         }
         catch (TranslationException exception)
         {
+            _logger.Warn($"connection test failed: {exception.Message}");
             ConnectionMessage = exception.Message;
         }
         catch (Exception exception)
         {
+            _logger.Error("connection test failed unexpectedly.", exception);
             ConnectionMessage = $"No se pudo conectar: {exception.Message}";
         }
         finally
@@ -225,6 +236,16 @@ public partial class SettingsViewModel : ObservableObject
         if (OperatingSystem.IsWindows())
         {
             Process.Start("explorer.exe", _paths.Root);
+        }
+    }
+
+    [RelayCommand]
+    private void OpenLogsFolder()
+    {
+        Directory.CreateDirectory(LogsFolder);
+        if (OperatingSystem.IsWindows())
+        {
+            Process.Start("explorer.exe", LogsFolder);
         }
     }
 }

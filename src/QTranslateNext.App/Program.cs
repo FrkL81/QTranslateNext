@@ -1,5 +1,8 @@
+using System.Reflection;
+using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
 using Avalonia;
+using QTranslateNext.Infrastructure.Diagnostics;
 using QTranslateNext.Infrastructure.Storage;
 
 namespace QTranslateNext.App;
@@ -13,9 +16,23 @@ internal static class Program
     [SupportedOSPlatform("windows")]
     public static async Task<int> Main(string[] args)
     {
+        var paths = new UserDataPaths();
+        var logger = new FileAppLogger(Path.Combine(paths.Root, "logs"));
+        AppLog.Use(logger);
+        GlobalExceptionHandlers.Install(logger);
+        LogStartup(logger, "Main (hilo inicial)");
+
+        if (Environment.GetEnvironmentVariable("QTN_LOG_SELFTEST") == "1")
+        {
+            logger.Error(
+                "Prueba deliberada del log (QTN_LOG_SELFTEST=1).",
+                new InvalidOperationException("Excepción de diagnóstico; no es un fallo de la aplicación."));
+        }
+
         using var mutex = new Mutex(true, MutexName, out var firstInstance);
         if (!firstInstance)
         {
+            logger.Info("Segunda instancia: señalando la ventana existente.");
             SignalExistingInstance();
             return 0;
         }
@@ -35,12 +52,26 @@ internal static class Program
             }
         });
 
-        var paths = new UserDataPaths();
+        logger.Info("Inicialización asíncrona iniciada.");
         await UserDataInitializer.EnsureInitializedAsync(paths);
         var settings = await JsonSettingsService.CreateAsync(paths);
-        App.Services = DependencyInjection.Build(paths, settings);
+        LogStartup(logger, "Continuación tras await (antes de DI/Avalonia)");
 
+        App.Services = DependencyInjection.Build(paths, settings, logger);
+        logger.Info("DI construida; iniciando StartWithClassicDesktopLifetime. " + ThreadInfo.Current());
         return BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
+    }
+
+    private static void LogStartup(IAppLogger logger, string phase)
+    {
+        var version = typeof(Program).Assembly
+            .GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion
+            ?? typeof(Program).Assembly.GetName().Version?.ToString()
+            ?? "desconocida";
+
+        logger.Info(
+            $"arranque phase={phase} version={version} os={RuntimeInformation.OSDescription} " +
+            ThreadInfo.Current());
     }
 
     [SupportedOSPlatform("windows")]

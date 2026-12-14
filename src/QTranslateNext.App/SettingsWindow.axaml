@@ -120,6 +120,9 @@
           <TextBlock Text="Carpeta de datos" />
           <TextBlock Text="{Binding DataFolder}" TextWrapping="Wrap" FontSize="11" Opacity="0.8" />
           <Button Content="Abrir carpeta de datos" Command="{Binding OpenDataFolderCommand}" />
+          <TextBlock Text="Carpeta de logs (app-AAAAMMDD.log)" />
+          <TextBlock Text="{Binding LogsFolder}" TextWrapping="Wrap" FontSize="11" Opacity="0.8" />
+          <Button Content="Abrir carpeta de logs" Command="{Binding OpenLogsFolderCommand}" />
           <TextBlock Text="Claves cifradas en:" TextWrapping="Wrap" FontSize="11" Opacity="0.8" />
           <TextBlock Text="{Binding SecretLocation}" TextWrapping="Wrap" FontSize="11" Opacity="0.8" />
           <TextBlock Text="Edita terminología.json y los archivos de prompts a mano; la app no incluye editor visual en el MVP."

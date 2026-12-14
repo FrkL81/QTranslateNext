@@ -9,16 +9,22 @@ using QTranslateNext.Infrastructure.Storage;
 using QTranslateNext.App.Platform;
 using QTranslateNext.App.Services;
 using QTranslateNext.App.ViewModels;
+using QTranslateNext.Infrastructure.Diagnostics;
 
 namespace QTranslateNext.App;
 
 /// <summary>Composition root: aquí se conocen las implementaciones concretas.</summary>
 internal static class DependencyInjection
 {
-    public static IServiceProvider Build(UserDataPaths paths, ISettingsService persistedSettings)
+    public static IServiceProvider Build(
+        UserDataPaths paths,
+        ISettingsService persistedSettings,
+        IAppLogger? logger = null)
     {
         ArgumentNullException.ThrowIfNull(paths);
         ArgumentNullException.ThrowIfNull(persistedSettings);
+
+        logger ??= AppLog.Current;
 
         if (!OperatingSystem.IsWindows())
         {
@@ -41,11 +47,12 @@ internal static class DependencyInjection
         }
         else
         {
-            providers.Add(new OpenAiCompatibleProvider(settings, secrets, new HttpClient()));
+            providers.Add(new OpenAiCompatibleProvider(settings, secrets, new HttpClient(), logger));
         }
 
         var services = new ServiceCollection();
         services.AddSingleton(paths);
+        services.AddSingleton<IAppLogger>(logger);
         services.AddSingleton(settings);
         services.AddSingleton(secrets);
         services.AddSingleton<IProviderRegistry>(new ProviderRegistry(providers));

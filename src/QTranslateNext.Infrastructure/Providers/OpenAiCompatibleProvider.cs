@@ -1,9 +1,11 @@
 using System.Net;
 using System.Net.Http.Headers;
 using System.Text;
+using System.Diagnostics;
 using System.Text.Json;
 using QTranslateNext.Core.Abstractions;
 using QTranslateNext.Core.Models;
+using QTranslateNext.Infrastructure.Diagnostics;
 
 namespace QTranslateNext.Infrastructure.Providers;
 
@@ -19,15 +21,18 @@ public sealed class OpenAiCompatibleProvider : ITranslationProvider
     private readonly HttpClient _http;
     private readonly ISettingsService _settings;
     private readonly ISecretStore _secrets;
+    private readonly IAppLogger _logger;
 
     public OpenAiCompatibleProvider(
         ISettingsService settings,
         ISecretStore secrets,
-        HttpClient httpClient)
+        HttpClient httpClient,
+        IAppLogger? logger = null)
     {
         _settings = settings;
         _secrets = secrets;
         _http = httpClient;
+        _logger = logger ?? AppLog.Current;
     }
 
     public string Name => "OpenAICompatible";
@@ -51,7 +56,11 @@ public sealed class OpenAiCompatibleProvider : ITranslationProvider
             temperature = 0
         });
 
-        using var request = new HttpRequestMessage(HttpMethod.Post, Endpoint + "/chat/completions");
+        var requestUrl = LogSanitizer.SafeUrl(Endpoint + "/chat/completions");
+        _logger.Info($"provider POST {requestUrl} model={LogSanitizer.SingleLine(model)} prompt={LogSanitizer.DescribeText(prompt.UserText)}");
+        var stopwatch = Stopwatch.StartNew();
+
+        using var request = new HttpRequestMessage(HttpMethod.Post, requestUrl);
         request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("text/event-stream"));
         AddApiKey(request);
         request.Content = new StringContent(body, Encoding.UTF8, "application/json");
@@ -61,15 +70,18 @@ public sealed class OpenAiCompatibleProvider : ITranslationProvider
         {
             response = await _http.SendAsync(
                 request, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
+            _logger.Info($"provider response POST {requestUrl} status={(int)response.StatusCode} elapsedMs={stopwatch.ElapsedMilliseconds}");
         }
         catch (OperationCanceledException ex) when (cancellationToken.IsCancellationRequested)
         {
+            _logger.Warn($"provider cancelled POST {requestUrl} elapsedMs={stopwatch.ElapsedMilliseconds}");
             throw Cancelled(ex);
         }
         catch (HttpRequestException ex)
         {
+            _logger.Error($"provider network error POST {requestUrl} elapsedMs={stopwatch.ElapsedMilliseconds}", ex);
             throw new TranslationException(TranslationErrorKind.Network,
-                "No se pudo conectar con el proveedor.", ex);
+                $"No se pudo conectar con el proveedor en {requestUrl}.", ex);
         }
 
         using (response)
@@ -172,8 +184,9 @@ public sealed class OpenAiCompatibleProvider : ITranslationProvider
             await ListModelsAsync(cancellationToken);
             return true;
         }
-        catch
+        catch (Exception exception)
         {
+            _logger.Warn($"provider availability check failed: {LogSanitizer.SingleLine(exception.Message)}");
             return false;
         }
     }
@@ -181,22 +194,29 @@ public sealed class OpenAiCompatibleProvider : ITranslationProvider
     public async Task<IReadOnlyList<string>> ListModelsAsync(
         CancellationToken cancellationToken = default)
     {
-        using var request = new HttpRequestMessage(HttpMethod.Get, Endpoint + "/models");
+        var requestUrl = LogSanitizer.SafeUrl(Endpoint + "/models");
+        _logger.Info($"provider GET {requestUrl}");
+        var stopwatch = Stopwatch.StartNew();
+
+        using var request = new HttpRequestMessage(HttpMethod.Get, requestUrl);
         AddApiKey(request);
 
         HttpResponseMessage response;
         try
         {
             response = await _http.SendAsync(request, cancellationToken);
+            _logger.Info($"provider response GET {requestUrl} status={(int)response.StatusCode} elapsedMs={stopwatch.ElapsedMilliseconds}");
         }
         catch (OperationCanceledException ex) when (cancellationToken.IsCancellationRequested)
         {
+            _logger.Warn($"provider cancelled GET {requestUrl} elapsedMs={stopwatch.ElapsedMilliseconds}");
             throw Cancelled(ex);
         }
         catch (HttpRequestException ex)
         {
+            _logger.Error($"provider network error GET {requestUrl} elapsedMs={stopwatch.ElapsedMilliseconds}", ex);
             throw new TranslationException(TranslationErrorKind.Network,
-                "No se pudo conectar con el proveedor.", ex);
+                $"No se pudo conectar con el proveedor en {requestUrl}.", ex);
         }
 
         using (response)

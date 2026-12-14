@@ -2,6 +2,7 @@ using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
 using QTranslateNext.Core.Abstractions;
 using QTranslateNext.Core.Models;
+using QTranslateNext.Infrastructure.Diagnostics;
 
 namespace QTranslateNext.Infrastructure.Platform;
 
@@ -25,6 +26,7 @@ public sealed class Win32HotkeyService : IHotkeyService
     private static readonly IntPtr HwndMessage = new(-3);
 
     private readonly object _sync = new();
+    private readonly IAppLogger _logger;
     private NativeMethods.WindowProc? _windowProc;
     private NativeMethods.KeyboardHookProc? _hookProc;
     private Thread? _thread;
@@ -36,6 +38,11 @@ public sealed class Win32HotkeyService : IHotkeyService
     private HotkeySettings? _settings;
     private DateTime _lastCtrlC = DateTime.MinValue;
     private volatile bool _paused;
+
+    public Win32HotkeyService(IAppLogger? logger = null)
+    {
+        _logger = logger ?? AppLog.Current;
+    }
 
     public IReadOnlyList<string> RegistrationErrors
     {
@@ -53,6 +60,9 @@ public sealed class Win32HotkeyService : IHotkeyService
     public bool Start(HotkeySettings settings)
     {
         ArgumentNullException.ThrowIfNull(settings);
+        _logger.Info(
+            $"hotkeys start translate={settings.TranslateSelection} toggle={settings.ToggleWindow} " +
+            $"doubleCopy={settings.DoubleCopyEnabled} {ThreadInfo.Current()}");
         Stop();
 
         lock (_sync)
@@ -76,7 +86,9 @@ public sealed class Win32HotkeyService : IHotkeyService
             AddError("Los atajos no se inicializaron a tiempo.");
         }
 
-        return RegistrationErrors.Count == 0;
+        var success = RegistrationErrors.Count == 0;
+        _logger.Info($"hotkeys start result success={success} errors={string.Join(" | ", RegistrationErrors)}");
+        return success;
     }
 
     public void Stop()
@@ -105,6 +117,23 @@ public sealed class Win32HotkeyService : IHotkeyService
     public void SetPaused(bool paused) => _paused = paused;
 
     private void RunHotkeyLoop(HotkeySettings settings)
+    {
+        try
+        {
+            RunHotkeyLoopCore(settings);
+        }
+        catch (Exception exception)
+        {
+            _logger.Error($"hotkey thread failure {ThreadInfo.Current()}", exception);
+            AddError("El hilo de atajos se detuvo: " + exception.Message);
+        }
+        finally
+        {
+            _ready.Set();
+        }
+    }
+
+    private void RunHotkeyLoopCore(HotkeySettings settings)
     {
         var instance = NativeMethods.GetModuleHandle(null);
         _className = "QTNHotkeys_" + Guid.NewGuid().ToString("N");
@@ -193,6 +222,7 @@ public sealed class Win32HotkeyService : IHotkeyService
         if (!TryParseGesture(gesture, out var modifiers, out var key))
         {
             AddError($"Atajo '{gesture}' ({description}) no es válido.");
+            _logger.Warn($"hotkey invalid gesture={gesture} description={description}");
             return;
         }
 
@@ -205,7 +235,11 @@ public sealed class Win32HotkeyService : IHotkeyService
         if (!NativeMethods.RegisterHotKey(handle, id, modifiers, key))
         {
             AddError($"El atajo '{gesture}' ({description}) está ocupado por otra aplicación.");
+            _logger.Warn($"hotkey registration failed gesture={gesture} description={description}");
+            return;
         }
+
+        _logger.Info($"hotkey registered id={id} gesture={gesture} description={description}");
     }
 
     private IntPtr WindowProcedure(IntPtr hWnd, uint message, IntPtr wParam, IntPtr lParam)
@@ -234,32 +268,48 @@ public sealed class Win32HotkeyService : IHotkeyService
 
     private IntPtr KeyboardHookProcedure(int nCode, IntPtr wParam, IntPtr lParam)
     {
-        if (nCode >= 0 && wParam == (IntPtr)WmKeyDown)
+        try
         {
-            var keyboard = Marshal.PtrToStructure<NativeMethods.KeyboardHookStruct>(lParam);
-            var preferences = _settings;
-
-            if (keyboard.VirtualKeyCode == VkC &&
-                (NativeMethods.GetAsyncKeyState(VkControl) & 0x8000) != 0 &&
-                preferences is { DoubleCopyEnabled: true } &&
-                !_paused)
-            {
-                var now = DateTime.UtcNow;
-                if (_lastCtrlC != DateTime.MinValue &&
-                    (now - _lastCtrlC).TotalMilliseconds <= preferences.DoubleCopyIntervalMs)
-                {
-                    _lastCtrlC = DateTime.MinValue;
-                    Triggered?.Invoke(this, TriggerKind.DoubleCopy);
-                }
-                else
-                {
-                    _lastCtrlC = now;
-                }
-            }
+            ProcessKeyboardHook(nCode, wParam, lParam);
+        }
+        catch (Exception exception)
+        {
+            // Un hook jamás debe lanzar excepciones hacia el sistema.
+            _logger.Error("keyboard hook failure", exception);
         }
 
         // Hook pasivo: la tecla siempre continúa hacia la aplicación destino.
         return NativeMethods.CallNextHookEx(_hook, nCode, wParam, lParam);
+    }
+
+    private void ProcessKeyboardHook(int nCode, IntPtr wParam, IntPtr lParam)
+    {
+        if (nCode < 0 || wParam != (IntPtr)WmKeyDown)
+        {
+            return;
+        }
+
+        var keyboard = Marshal.PtrToStructure<NativeMethods.KeyboardHookStruct>(lParam);
+        var preferences = _settings;
+
+        if (keyboard.VirtualKeyCode == VkC &&
+            (NativeMethods.GetAsyncKeyState(VkControl) & 0x8000) != 0 &&
+            preferences is { DoubleCopyEnabled: true } &&
+            !_paused)
+        {
+            var now = DateTime.UtcNow;
+            if (_lastCtrlC != DateTime.MinValue &&
+                (now - _lastCtrlC).TotalMilliseconds <= preferences.DoubleCopyIntervalMs)
+            {
+                _lastCtrlC = DateTime.MinValue;
+                _logger.Info($"double copy detected at {now:O} {ThreadInfo.Current()}");
+                Triggered?.Invoke(this, TriggerKind.DoubleCopy);
+            }
+            else
+            {
+                _lastCtrlC = now;
+            }
+        }
     }
 
     private void AddError(string message)
