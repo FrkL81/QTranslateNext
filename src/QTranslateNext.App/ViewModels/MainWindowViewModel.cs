@@ -16,11 +16,14 @@ public partial class MainWindowViewModel : ObservableObject
     public MainWindowViewModel(
         ITranslationOrchestrator orchestrator,
         ISettingsService settings,
-        IClipboardService clipboard)
+        IClipboardService clipboard,
+        HistoryViewModel history)
     {
         _orchestrator = orchestrator;
         _settings = settings;
         _clipboard = clipboard;
+        History = history;
+        history.EntrySelected += (_, result) => ShowHistoryResult(result);
 
         SourceLanguage = "auto";
         TargetLanguage = settings.Current.Languages.Secondary;
@@ -48,6 +51,8 @@ public partial class MainWindowViewModel : ObservableObject
     [ObservableProperty] private bool isSourceVisible = true;
     [ObservableProperty] private bool isCompact;
     [ObservableProperty] private bool isHistoryVisible;
+
+    public HistoryViewModel History { get; }
 
     public IReadOnlyList<string> LanguageOptions { get; } =
         ["auto", "es", "en", "pt-BR", "fr", "de", "it", "zh-Hans"];
@@ -91,6 +96,10 @@ public partial class MainWindowViewModel : ObservableObject
             IsFromCache = result.FromCache;
             StatusText = result.FromCache ? "Desde caché" : "Completado";
             RefreshProviderIndicator();
+            if (IsHistoryVisible)
+            {
+                _ = History.RefreshAsync();
+            }
 
             if (_settings.Current.Ui.AutoCopyResult)
             {
@@ -147,7 +156,14 @@ public partial class MainWindowViewModel : ObservableObject
     private void TogglePin() => IsPinned = !IsPinned;
 
     [RelayCommand]
-    private void ToggleHistory() => IsHistoryVisible = !IsHistoryVisible;
+    private void ToggleHistory()
+    {
+        IsHistoryVisible = !IsHistoryVisible;
+        if (IsHistoryVisible)
+        {
+            _ = History.RefreshAsync();
+        }
+    }
 
     [RelayCommand]
     private void OpenSettings() => OpenSettingsRequested?.Invoke(this, EventArgs.Empty);
@@ -160,6 +176,20 @@ public partial class MainWindowViewModel : ObservableObject
     {
         SourceText = text;
         TranslateCommand.Execute(null);
+    }
+
+    /// <summary>Reutiliza una entrada del historial sin contactar con el proveedor.</summary>
+    private void ShowHistoryResult(TranslationResult result)
+    {
+        SourceText = result.OriginalText;
+        TranslatedText = result.TranslatedText;
+        SourceLanguage = result.SourceLanguage;
+        TargetLanguage = result.TargetLanguage;
+        SelectedProfile = result.ProfileName;
+        IsFromCache = true;
+        HasError = false;
+        ErrorMessage = string.Empty;
+        StatusText = "Desde historial";
     }
 
     private void RefreshProviderIndicator()

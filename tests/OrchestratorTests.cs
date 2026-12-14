@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using QTranslateNext.Core.Abstractions;
 using QTranslateNext.Core.Models;
 using QTranslateNext.Core.Services;
@@ -26,6 +27,22 @@ public class OrchestratorTests
         Assert.Equal(first.TranslatedText, second.TranslatedText);
         Assert.Equal(1, provider.CallCount);
         Assert.Equal(1, await cache.GetCountAsync());
+    }
+
+    [Fact]
+    public async Task CacheHit_ResolvesUnderOneHundredMilliseconds()
+    {
+        var (orchestrator, provider, _, _) = Create();
+        provider.EnqueueChunks("Traducción");
+        await orchestrator.TranslateAsync(Request);
+
+        var stopwatch = Stopwatch.StartNew();
+        var second = await orchestrator.TranslateAsync(Request);
+        stopwatch.Stop();
+
+        Assert.True(second.FromCache);
+        Assert.True(stopwatch.ElapsedMilliseconds < 100,
+            $"El acierto de caché tardó {stopwatch.ElapsedMilliseconds} ms.");
     }
 
     [Fact]

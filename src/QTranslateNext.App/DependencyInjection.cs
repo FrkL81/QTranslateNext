@@ -67,6 +67,7 @@ internal static class DependencyInjection
         services.AddSingleton<ISelectionCaptureService, Win32SelectionCaptureService>();
         services.AddSingleton<IHotkeyService, Win32HotkeyService>();
         services.AddSingleton<WindowsStartupService>();
+        services.AddSingleton<HistoryViewModel>();
         services.AddSingleton<MainWindowViewModel>();
         services.AddSingleton<MainWindow>();
         services.AddTransient<SettingsViewModel>();

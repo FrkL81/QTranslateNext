@@ -45,12 +45,60 @@
         <TextBlock Text="{Binding StatusText}" DockPanel.Dock="Left" VerticalAlignment="Center"
                    FontSize="12" Margin="0,0,8,0" />
         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="6">
+          <Button Content="Historial" Command="{Binding ToggleHistoryCommand}" Padding="8,3" FontSize="11" />
           <Button Content="Copiar" Command="{Binding CopyCommand}" Padding="8,3" FontSize="11" />
           <Button Content="Cancelar" Command="{Binding CancelCommand}" Padding="8,3" FontSize="11"
                   IsVisible="{Binding IsBusy}" />
           <Button Content="Reintentar" Command="{Binding RetryCommand}" Padding="8,3" FontSize="11"
                   IsVisible="{Binding HasError}" />
         </StackPanel>
+      </DockPanel>
+    </Border>
+
+    <Border DockPanel.Dock="Right" Width="240" Padding="8"
+            IsVisible="{Binding IsHistoryVisible}"
+            BorderBrush="{DynamicResource SystemControlForegroundBaseLowBrush}"
+            BorderThickness="1,0,0,0">
+      <DockPanel DataContext="{Binding History}">
+
+        <TextBlock Text="Historial" DockPanel.Dock="Top" FontWeight="SemiBold" Margin="0,0,0,6" />
+
+        <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="4" Margin="0,0,0,4">
+          <TextBox Text="{Binding SearchText}" Width="126" Watermark="Buscar…" FontSize="11" />
+          <ComboBox ItemsSource="{Binding LanguageOptions}" SelectedItem="{Binding LanguageFilter}"
+                    Width="66" FontSize="11" />
+          <Button Content="Buscar" Command="{Binding RefreshCommand}" FontSize="11" Padding="6,2" />
+        </StackPanel>
+
+        <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="6" Margin="0,0,0,4">
+          <CheckBox Content="Solo favoritos" IsChecked="{Binding FavoritesOnly}" FontSize="11" />
+        </StackPanel>
+
+        <ListBox ItemsSource="{Binding Items}" SelectedItem="{Binding SelectedEntry}"
+                 DockPanel.Dock="Top" Height="150" FontSize="11">
+          <ListBox.ItemTemplate>
+            <DataTemplate>
+              <StackPanel Spacing="2">
+                <TextBlock Text="{Binding OriginalText}" TextTrimming="CharacterEllipsis" />
+                <TextBlock Text="{Binding TranslatedText}" TextTrimming="CharacterEllipsis" Opacity="0.7" />
+              </StackPanel>
+            </DataTemplate>
+          </ListBox.ItemTemplate>
+        </ListBox>
+
+        <TextBlock Text="{Binding StatusText}" DockPanel.Dock="Top" FontSize="10" Opacity="0.7" Margin="0,2,0,4" />
+
+        <WrapPanel DockPanel.Dock="Bottom" Orientation="Horizontal">
+          <Button Content="Usar" Command="{Binding UseSelectedCommand}" FontSize="10" Padding="5,2" Margin="0,0,4,4" />
+          <Button Content="Favorito" Command="{Binding ToggleFavoriteCommand}" FontSize="10" Padding="5,2" Margin="0,0,4,4" />
+          <Button Content="Borrar" Command="{Binding DeleteCommand}" FontSize="10" Padding="5,2" Margin="0,0,4,4" />
+          <Button Content="Limpiar" Command="{Binding ClearCommand}" FontSize="10" Padding="5,2" Margin="0,0,4,4" />
+          <Button Content="&lt;" Command="{Binding PreviousPageCommand}" FontSize="10" Padding="5,2" Margin="0,0,4,4"
+                  IsEnabled="{Binding CanGoBack}" />
+          <Button Content="&gt;" Command="{Binding NextPageCommand}" FontSize="10" Padding="5,2" Margin="0,0,4,4"
+                  IsEnabled="{Binding CanGoForward}" />
+        </WrapPanel>
+
       </DockPanel>
     </Border>
 
@@ -72,5 +120,6 @@
       </DockPanel>
 
     </Grid>
+
   </DockPanel>
 </Window>
