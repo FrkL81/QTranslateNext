@@ -80,6 +80,10 @@ Los logs se escriben en `%AppData%\QTranslateNext\logs\app-AAAAMMDD.log` (o en `
 
 En **Ajustes → Datos** está el botón **Abrir carpeta de logs**.
 
+Qué buscar si la ventana aparece un instante y se cierra al arrancar:
+
+- `Manejador Dispatcher.UIThread instalado tras inicializar Avalonia` debe aparecer justo después de `OnFrameworkInitializationCompleted`. Si en su lugar aparece `PlatformNotSupportedException` en `Avalonia.Threading.Dispatcher.MainLoop`, se suscribió el dispatcher antes de tiempo (corregido en F7).
+
 Qué buscar si "no pasa nada" al pulsar el atajo:
 
 1. `OnFrameworkInitializationCompleted ... apartment=STA` — si aparece `MTA`, el portapapeles OLE puede colgarse.

@@ -35,6 +35,9 @@ public partial class App : Application
         var log = AppLog.Current;
         log.Info($"OnFrameworkInitializationCompleted {ThreadInfo.Current()}");
 
+        // Solo aquí es seguro tocar Dispatcher.UIThread: UsePlatformDetect ya se ejecutó.
+        GlobalExceptionHandlers.InstallDispatcherHandler();
+
         if (!string.Equals(ThreadInfo.Apartment(), "STA", StringComparison.Ordinal))
         {
             const string critical =
