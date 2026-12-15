@@ -25,7 +25,8 @@ public static class Defaults
             new WindowState(WindowWidth, WindowHeight, null, null, false)),
         new StorageSettings(true, 10000),
         new ErrorSettings(true, 30, null, 8000),
-        DefaultProfile);
+        DefaultProfile,
+        SchemaVersion: 2);
 
     public static IReadOnlyList<TranslationProfile> CreateProfiles() =>
     [

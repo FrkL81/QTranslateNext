@@ -133,6 +133,9 @@
                         IsChecked="{Binding RestoreClipboard}" />
               <CheckBox Content="Usar el portapapeles si no hay selección"
                         IsChecked="{Binding UseClipboardFallback}" />
+              <Button Content="Restaurar por defecto" HorizontalAlignment="Left"
+                      Command="{Binding RestoreDefaultHotkeysCommand}"
+                      ToolTip.Tip="Ctrl+Alt+Q, Ctrl+Alt+W, doble copia 500 ms y portapapeles restaurado" />
             </StackPanel>
           </ScrollViewer>
         </Border>

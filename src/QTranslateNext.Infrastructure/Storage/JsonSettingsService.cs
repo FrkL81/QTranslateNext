@@ -1,6 +1,7 @@
 using System.Text.Json;
 using QTranslateNext.Core.Abstractions;
 using QTranslateNext.Core.Models;
+using QTranslateNext.Infrastructure.Diagnostics;
 
 namespace QTranslateNext.Infrastructure.Storage;
 
@@ -32,7 +33,27 @@ public sealed class JsonSettingsService : ISettingsService
         var settings = JsonSerializer.Deserialize<AppSettings>(json, options)
             ?? Defaults.CreateAppSettings();
 
-        return new JsonSettingsService(paths, settings, options);
+        var service = new JsonSettingsService(paths, settings, options);
+        if (settings.SchemaVersion < 2)
+        {
+            // Migración única v1 → v2: solo se toca el valor antiguo por defecto.
+            // Cualquier otro atajo (incluso Ctrl+Alt+Space elegido a mano en v2) se respeta.
+            var toggle = string.Equals(
+                settings.Hotkeys.ToggleWindow, "Ctrl+Alt+Space", StringComparison.OrdinalIgnoreCase)
+                ? "Ctrl+Alt+W"
+                : settings.Hotkeys.ToggleWindow;
+            var migrated = settings with
+            {
+                Hotkeys = settings.Hotkeys with { ToggleWindow = toggle },
+                SchemaVersion = 2
+            };
+
+            AppLog.Current.Info(
+                $"settings migrated schema={settings.SchemaVersion}->2 toggle={toggle}");
+            await service.SaveAsync(migrated, cancellationToken);
+        }
+
+        return service;
     }
 
     public AppSettings Current { get; private set; }

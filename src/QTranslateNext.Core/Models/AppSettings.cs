@@ -190,4 +190,6 @@ public record AppSettings(
     UiSettings Ui,
     StorageSettings Storage,
     ErrorSettings Errors,
-    string CurrentProfile);
+    string CurrentProfile,
+    // 0 marca los settings.json antiguos que no tenían el campo; Defaults escribe 2.
+    int SchemaVersion = 0);

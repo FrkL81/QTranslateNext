@@ -197,6 +197,20 @@ public partial class SettingsViewModel : ObservableObject
     [RelayCommand]
     private void Cancel() => Closed?.Invoke(this, EventArgs.Empty);
 
+    /// <summary>Restaura los atajos de fábrica; Guardar es quien los persiste.</summary>
+    [RelayCommand]
+    private void RestoreDefaultHotkeys()
+    {
+        var defaults = Defaults.CreateAppSettings().Hotkeys;
+        TranslateSelectionHotkey = defaults.TranslateSelection;
+        ToggleWindowHotkey = defaults.ToggleWindow;
+        DoubleCopyEnabled = defaults.DoubleCopyEnabled;
+        DoubleCopyIntervalMs = defaults.DoubleCopyIntervalMs;
+        RestoreClipboard = defaults.RestoreClipboard;
+        UseClipboardFallback = defaults.UseClipboardFallback;
+        ConnectionMessage = "Atajos restaurados. Pulsa Guardar para aplicarlos.";
+    }
+
     [RelayCommand]
     private async Task ListModelsAsync()
     {

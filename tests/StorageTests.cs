@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using Microsoft.Data.Sqlite;
 using QTranslateNext.Core.Models;
 using QTranslateNext.Infrastructure.Storage;
@@ -209,8 +210,93 @@ public class StorageTests
         }
     }
 
+    [Fact]
+    public async Task JsonSettingsService_MigratesLegacyToggleHotkeyOnce()
+    {
+        var root = NewTempDirectory();
+        try
+        {
+            var paths = new UserDataPaths(root);
+            var legacy = Defaults.CreateAppSettings() with
+            {
+                Hotkeys = new HotkeySettings("Ctrl+Alt+Q", "Ctrl+Alt+Space", true, 500, true, false)
+            };
+            var node = JsonNode.Parse(JsonSerializer.Serialize(legacy))!.AsObject();
+            node.Remove("SchemaVersion");
+            await File.WriteAllTextAsync(paths.SettingsPath, node.ToJsonString());
+
+            var service = await JsonSettingsService.CreateAsync(paths);
+
+            Assert.Equal("Ctrl+Alt+W", service.Current.Hotkeys.ToggleWindow);
+            Assert.Equal(2, service.Current.SchemaVersion);
+            using var persisted = JsonDocument.Parse(await File.ReadAllTextAsync(paths.SettingsPath));
+            Assert.Equal(2, persisted.RootElement.GetProperty("SchemaVersion").GetInt32());
+            Assert.Equal("Ctrl+Alt+W",
+                persisted.RootElement.GetProperty("Hotkeys").GetProperty("ToggleWindow").GetString());
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    [Fact]
+    public async Task JsonSettingsService_DoesNotOverwriteCustomLegacyHotkey()
+    {
+        var root = NewTempDirectory();
+        try
+        {
+            var paths = new UserDataPaths(root);
+            var legacy = Defaults.CreateAppSettings() with
+            {
+                Hotkeys = new HotkeySettings("Ctrl+Alt+Q", "Ctrl+Alt+M", true, 500, true, false)
+            };
+            var node = JsonNode.Parse(JsonSerializer.Serialize(legacy))!.AsObject();
+            node.Remove("SchemaVersion");
+            await File.WriteAllTextAsync(paths.SettingsPath, node.ToJsonString());
+
+            var service = await JsonSettingsService.CreateAsync(paths);
+
+            Assert.Equal("Ctrl+Alt+M", service.Current.Hotkeys.ToggleWindow);
+            Assert.Equal(2, service.Current.SchemaVersion);
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    [Fact]
+    public async Task JsonSettingsService_SchemaVersionTwoRespectsLegacyGestureChosenAgain()
+    {
+        var root = NewTempDirectory();
+        try
+        {
+            var paths = new UserDataPaths(root);
+            var current = Defaults.CreateAppSettings() with
+            {
+                Hotkeys = new HotkeySettings("Ctrl+Alt+Q", "Ctrl+Alt+Space", true, 500, true, false),
+                SchemaVersion = 2
+            };
+            await File.WriteAllTextAsync(paths.SettingsPath, JsonSerializer.Serialize(current));
+
+            var service = await JsonSettingsService.CreateAsync(paths);
+
+            Assert.Equal("Ctrl+Alt+Space", service.Current.Hotkeys.ToggleWindow);
+            Assert.Equal(2, service.Current.SchemaVersion);
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
     private static string NewTempDirectory()
-        => Path.Combine(Path.GetTempPath(), "qtn-tests-" + Guid.NewGuid().ToString("N"));
+    {
+        var path = Path.Combine(Path.GetTempPath(), "qtn-tests-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(path);
+        return path;
+    }
 
     private static TranslationResult MakeResult(
         string key,
