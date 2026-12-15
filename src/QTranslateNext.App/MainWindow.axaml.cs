@@ -16,6 +16,7 @@ public partial class MainWindow : Window
     private readonly MainWindowViewModel _viewModel;
     private readonly ISettingsService _settings;
     private bool _compact;
+    private bool _maximizedThisSession;
     private CancellationTokenSource? _saveDebounce;
 
     public MainWindow(MainWindowViewModel viewModel, ISettingsService settings)
@@ -41,9 +42,12 @@ public partial class MainWindow : Window
             WindowStartupLocation = WindowStartupLocation.CenterScreen;
         }
 
-        if (state.Maximized)
+        // Con inicio minimizado no se impone el Maximized heredado del settings.json:
+        // la primera apertura explícita debe mostrarse con tamaño normal.
+        if (state.Maximized && !settings.Current.Ui.StartMinimized)
         {
             WindowState = AvaloniaWindowState.Maximized;
+            _maximizedThisSession = true;
         }
 
         SizeChanged += (_, _) =>
@@ -70,9 +74,17 @@ public partial class MainWindow : Window
         _viewModel.FocusSourceRequested += (_, _) => FocusSource();
         PropertyChanged += (_, args) =>
         {
-            if (args.Property.Name == nameof(WindowState) &&
-                WindowState == AvaloniaWindowState.Minimized &&
-                _settings.Current.Ui.MinimizeToTray)
+            if (args.Property.Name != nameof(WindowState))
+            {
+                return;
+            }
+
+            if (WindowState == AvaloniaWindowState.Maximized)
+            {
+                _maximizedThisSession = true;
+            }
+            else if (WindowState == AvaloniaWindowState.Minimized &&
+                     _settings.Current.Ui.MinimizeToTray)
             {
                 Hide();
             }
@@ -115,10 +127,10 @@ public partial class MainWindow : Window
     [SupportedOSPlatform("windows")]
     public void ShowAtPreferredLocation()
     {
-        if (WindowState == AvaloniaWindowState.Minimized)
-        {
-            WindowState = AvaloniaWindowState.Normal;
-        }
+        var state = WindowStateGuard.StateForShow(WindowState, _maximizedThisSession);
+        WindowState = state == AvaloniaWindowState.Minimized
+            ? AvaloniaWindowState.Normal
+            : state;
 
         var cursor = CursorPosition.Get();
         var screen = Screens.ScreenFromPoint(new PixelPoint(cursor.X, cursor.Y)) ?? Screens.Primary;
@@ -168,6 +180,11 @@ public partial class MainWindow : Window
 
     private void SaveWindowState(bool immediate = false)
     {
+        if (!WindowStateGuard.CanSave(IsVisible, WindowState))
+        {
+            return;
+        }
+
         var maximized = WindowState == AvaloniaWindowState.Maximized;
         var state = new CoreWindowState(
             (int)Width,

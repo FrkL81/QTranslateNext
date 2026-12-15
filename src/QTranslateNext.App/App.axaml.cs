@@ -91,10 +91,19 @@ public partial class App : Application
 
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
+            var plan = StartupWindowPlan.For(settings.Current.Ui);
+            if (plan.UseExplicitShutdown)
+            {
+                desktop.ShutdownMode = ShutdownMode.OnExplicitShutdown;
+            }
+
             desktop.ShutdownRequested += (_, _) => Cleanup();
 
             var window = Services.GetRequiredService<MainWindow>();
-            desktop.MainWindow = window;
+            new AppLifecyclePolicy(message => log.Info(message)).ApplyStartup(
+                plan,
+                () => desktop.MainWindow = window,
+                () => window.Show());
 
             var viewModel = Services.GetRequiredService<MainWindowViewModel>();
             errorViewModel = viewModel;
@@ -151,13 +160,8 @@ public partial class App : Application
                 _lastAppliedSettings = updated;
             });
 
-            SetupTray(window, viewModel, hotkeys);
+            SetupTray(desktop, window, viewModel, hotkeys);
             Services.GetRequiredService<WindowsStartupService>().SetEnabled(settings.Current.Ui.StartWithSystem);
-
-            if (settings.Current.Ui.StartMinimized)
-            {
-                window.Hide();
-            }
 
             ActivateRequested += () =>
             {
@@ -259,6 +263,7 @@ public partial class App : Application
     }
 
     private void SetupTray(
+        IClassicDesktopStyleApplicationLifetime desktop,
         MainWindow window,
         MainWindowViewModel viewModel,
         IHotkeyService hotkeys)
@@ -298,21 +303,16 @@ public partial class App : Application
             hotkeys.SetPaused(paused);
         });
         AddMenuItem(menu, "Ajustes", () => OpenSettings(window));
-        AddMenuItem(menu, "Salir", () =>
-            (Application.Current?.ApplicationLifetime as IClassicDesktopStyleApplicationLifetime)?.Shutdown());
+        AddMenuItem(menu, "Salir", () => desktop.Shutdown());
         _trayIcon.Menu = menu;
 
         var settings = Services.GetRequiredService<ISettingsService>();
+        var lifecycle = new AppLifecyclePolicy(message => AppLog.Current.Info(message));
         window.Closing += (_, args) =>
-        {
-            if (!settings.Current.Ui.CloseToTray)
-            {
-                return;
-            }
-
-            args.Cancel = true;
-            window.Hide();
-        };
+            args.Cancel = lifecycle.HandleWindowClosing(
+                settings.Current.Ui,
+                () => desktop.Shutdown(),
+                () => window.Hide());
     }
 
     private void OpenSettings(Window owner)
