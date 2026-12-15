@@ -129,7 +129,7 @@ public sealed class SqliteTranslationStore : ITranslationCache, IHistoryReposito
             DELETE FROM Translations WHERE CacheKey IN (
                 SELECT CacheKey FROM Translations
                 WHERE IsFavorite = 0
-                ORDER BY LastUsedAt ASC, UseCount ASC
+                ORDER BY LastUsedAt DESC, UseCount DESC, Id DESC
                 LIMIT -1 OFFSET $max
             );
             """;
@@ -172,7 +172,7 @@ public sealed class SqliteTranslationStore : ITranslationCache, IHistoryReposito
             sql.Append(" AND (SourceLanguage = $lang OR TargetLanguage = $lang)");
         }
 
-        sql.Append(" ORDER BY LastUsedAt DESC LIMIT $take OFFSET $skip");
+        sql.Append(" ORDER BY LastUsedAt DESC, Id DESC LIMIT $take OFFSET $skip");
 
         await using var connection = await OpenAsync(cancellationToken);
         await using var command = connection.CreateCommand();
@@ -269,5 +269,5 @@ public sealed class SqliteTranslationStore : ITranslationCache, IHistoryReposito
     }
 
     private static string FormatTimestamp(DateTime timestamp)
-        => timestamp.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture);
+        => timestamp.ToString("yyyy-MM-dd HH:mm:ss.fffffff", CultureInfo.InvariantCulture);
 }

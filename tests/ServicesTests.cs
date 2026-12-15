@@ -1,3 +1,4 @@
+using System.Text.Json;
 using QTranslateNext.Core.Models;
 using QTranslateNext.Core.Services;
 using QTranslateNext.Infrastructure.Language;
@@ -134,6 +135,39 @@ public class ServicesTests
         await service.ReloadAsync();
 
         Assert.Empty(service.FindMatches("repository", "es", "en"));
+    }
+
+    [Fact]
+    public async Task Terminology_ImportAcceptsArrayAndWrappedDocument()
+    {
+        var path = Path.Combine(Path.GetTempPath(), "qtn-terms-" + Guid.NewGuid().ToString("N") + ".json");
+        try
+        {
+            var repository = new InMemoryTerminologyRepository();
+            var service = new TerminologyService(repository);
+
+            await File.WriteAllTextAsync(path, JsonSerializer.Serialize(
+                new[] { Term("repository", "repositorio", "en", "es") }));
+            await service.ImportAsync(path);
+            Assert.Single(service.Search("repository"));
+
+            await File.WriteAllTextAsync(path, JsonSerializer.Serialize(new
+            {
+                entries = new[] { Term("commit", "confirmación", "en", "es") }
+            }));
+            await service.ImportAsync(path);
+
+            Assert.Empty(service.Search("repository"));
+            Assert.Single(service.Search("commit"));
+            Assert.Single(repository.Entries);
+        }
+        finally
+        {
+            if (File.Exists(path))
+            {
+                File.Delete(path);
+            }
+        }
     }
 
     [Fact]

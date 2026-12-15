@@ -125,7 +125,27 @@ public sealed class TerminologyService : ITerminologyService
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
         var json = await File.ReadAllTextAsync(path, cancellationToken);
-        var entries = JsonSerializer.Deserialize<List<TermEntry>>(json, JsonOptions) ?? [];
+        using var document = JsonDocument.Parse(json);
+        var root = document.RootElement;
+
+        List<TermEntry> entries;
+        if (root.ValueKind == JsonValueKind.Array)
+        {
+            entries = root.Deserialize<List<TermEntry>>(JsonOptions) ?? [];
+        }
+        else if (root.ValueKind == JsonValueKind.Object &&
+                 root.EnumerateObject().FirstOrDefault(property =>
+                     string.Equals(property.Name, "entries", StringComparison.OrdinalIgnoreCase))
+                     .Value is { ValueKind: JsonValueKind.Array } array)
+        {
+            entries = array.Deserialize<List<TermEntry>>(JsonOptions) ?? [];
+        }
+        else
+        {
+            throw new JsonException(
+                "El archivo debe ser un array de términos o un documento con la propiedad 'entries'.");
+        }
+
         _entries = entries;
         await _repository.SaveAllAsync(_entries, cancellationToken);
     }

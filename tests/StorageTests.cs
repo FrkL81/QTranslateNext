@@ -125,6 +125,35 @@ public class StorageTests
     }
 
     [Fact]
+    public async Task SqliteStore_PurgeDeletesOldestAndKeepsRecentAndFavorites()
+    {
+        var root = NewTempDirectory();
+        try
+        {
+            var store = new SqliteTranslationStore(Path.Combine(root, "qtranslate.db"));
+            var now = DateTime.UtcNow;
+            await store.StoreAsync(MakeResult("k1", "a", "A", timestamp: now.AddMinutes(-3)));
+            await store.StoreAsync(MakeResult("k2", "b", "B", timestamp: now.AddMinutes(-2)));
+            await store.StoreAsync(MakeResult("k3", "c", "C", timestamp: now));
+            await store.StoreAsync(MakeResult("k4", "d", "D", timestamp: now.AddMinutes(-4)));
+            await store.SetFavoriteAsync("k4", true);
+
+            await store.PurgeAsync(1);
+
+            Assert.Null(await store.TryGetAsync("k1"));
+            Assert.Null(await store.TryGetAsync("k2"));
+            Assert.NotNull(await store.TryGetAsync("k3"));
+            Assert.NotNull(await store.TryGetAsync("k4"));
+            Assert.Equal(2, await store.GetCountAsync());
+        }
+        finally
+        {
+            SqliteConnection.ClearAllPools();
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    [Fact]
     public async Task SqliteStore_HistoryQueryFiltersAndPaginates()
     {
         var root = NewTempDirectory();
@@ -188,9 +217,10 @@ public class StorageTests
         string original,
         string translated,
         string source = "en",
-        string target = "es")
+        string target = "es",
+        DateTime? timestamp = null)
         => new(translated, original, source, target, "Standard", "Mock", "mock-model",
-            key, DateTime.UtcNow, false);
+            key, timestamp ?? DateTime.UtcNow, false);
 
     private static async Task<int> ReadUseCountAsync(string database, string key)
     {
