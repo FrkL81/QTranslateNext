@@ -39,16 +39,28 @@ internal static class Program
 
         using var activation = new EventWaitHandle(
             false, EventResetMode.AutoReset, ActivationEventName);
+        using var shutdown = new CancellationTokenSource();
 
         _ = Task.Run(() =>
         {
-            while (true)
+            try
             {
-                activation.WaitOne();
-                if (OperatingSystem.IsWindows())
+                while (!shutdown.IsCancellationRequested)
                 {
-                    App.RequestActivation();
+                    if (shutdown.Token.WaitHandle.WaitOne(200))
+                    {
+                        break;
+                    }
+
+                    if (activation.WaitOne(0) && OperatingSystem.IsWindows())
+                    {
+                        App.RequestActivation();
+                    }
                 }
+            }
+            catch (OperationCanceledException)
+            {
+                // Salida normal: el hilo de activación termina sin ObjectDisposedException.
             }
         });
 
@@ -59,7 +71,16 @@ internal static class Program
 
         App.Services = DependencyInjection.Build(paths, settings, logger);
         logger.Info("DI construida; iniciando StartWithClassicDesktopLifetime. " + ThreadInfo.Current());
-        return BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
+        try
+        {
+            return BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
+        }
+        finally
+        {
+            shutdown.Cancel();
+            App.Cleanup();
+            logger.Info("Salida: hotkeys y bandeja detenidos.");
+        }
     }
 
     private static void LogStartup(IAppLogger logger, string phase)

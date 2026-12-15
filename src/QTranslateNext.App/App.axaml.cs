@@ -25,6 +25,10 @@ public partial class App : Application
 
     private static event Action? ActivateRequested;
 
+    private static event Action? CleanupRequested;
+
+    private static int _cleanupInvoked;
+
     private TrayIcon? _trayIcon;
     private AppSettings _lastAppliedSettings = null!;
 
@@ -82,11 +86,14 @@ public partial class App : Application
 
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
+            desktop.ShutdownRequested += (_, _) => Cleanup();
+
             var window = Services.GetRequiredService<MainWindow>();
             desktop.MainWindow = window;
 
             var viewModel = Services.GetRequiredService<MainWindowViewModel>();
             errorViewModel = viewModel;
+            viewModel.IsPinned = settings.Current.Ui.AlwaysOnTop;
             viewModel.OpenSettingsRequested += (_, _) => OpenSettings(window);
 
             var hotkeys = Services.GetRequiredService<IHotkeyService>();
@@ -112,13 +119,28 @@ public partial class App : Application
 
                 if (updated.Hotkeys != _lastAppliedSettings.Hotkeys)
                 {
-                    _ = Task.Run(() => Services.GetRequiredService<IHotkeyService>().Start(updated.Hotkeys));
+                    _ = Task.Run(() =>
+                    {
+                        var started = hotkeys.Start(updated.Hotkeys);
+                        var errors = hotkeys.RegistrationErrors;
+                        Dispatcher.UIThread.Post(() =>
+                        {
+                            viewModel.StatusText = started
+                                ? "Atajos actualizados"
+                                : "Atajo ocupado: " + string.Join("; ", errors);
+                        });
+                    });
                 }
 
                 if (updated.Ui.StartWithSystem != _lastAppliedSettings.Ui.StartWithSystem)
                 {
                     Services.GetRequiredService<WindowsStartupService>()
                         .SetEnabled(updated.Ui.StartWithSystem);
+                }
+
+                if (updated.Ui.AlwaysOnTop != _lastAppliedSettings.Ui.AlwaysOnTop)
+                {
+                    viewModel.IsPinned = updated.Ui.AlwaysOnTop;
                 }
 
                 _lastAppliedSettings = updated;
@@ -134,8 +156,15 @@ public partial class App : Application
 
             ActivateRequested += () =>
             {
-                window.Show();
+                window.ShowAtPreferredLocation();
                 window.Activate();
+            };
+
+            CleanupRequested += () =>
+            {
+                hotkeys.Stop();
+                _trayIcon?.Dispose();
+                _trayIcon = null;
             };
         }
 
@@ -145,6 +174,18 @@ public partial class App : Application
     /// <summary>Lo llama una segunda instancia para activar la ventana existente.</summary>
     public static void RequestActivation()
         => Dispatcher.UIThread.Post(() => ActivateRequested?.Invoke());
+
+    /// <summary>Detiene atajos y bandeja una sola vez, tanto en ShutdownRequested como al salir de Main.</summary>
+    public static void Cleanup()
+    {
+        if (Interlocked.Exchange(ref _cleanupInvoked, 1) == 0)
+        {
+            CleanupRequested?.Invoke();
+        }
+
+        CleanupRequested = null;
+        ActivateRequested = null;
+    }
 
     public void ApplyTheme(ThemeMode mode)
     {
@@ -203,7 +244,7 @@ public partial class App : Application
             }
         }
 
-        public void Show() => _window.Show();
+        public void Show() => _window.ShowAtPreferredLocation();
 
         public void Activate() => _window.Activate();
 
@@ -228,7 +269,7 @@ public partial class App : Application
         var menu = new NativeMenu();
         AddMenuItem(menu, "Mostrar", () =>
         {
-            window.Show();
+            window.ShowAtPreferredLocation();
             window.Activate();
         });
         AddMenuItem(menu, "Traducir portapapeles", async () =>
@@ -237,7 +278,7 @@ public partial class App : Application
             var text = await clipboard.ReadTextAsync();
             if (!string.IsNullOrWhiteSpace(text))
             {
-                window.Show();
+                window.ShowAtPreferredLocation();
                 window.Activate();
                 await viewModel.SetSourceAndTranslate(text);
             }
@@ -280,6 +321,11 @@ public partial class App : Application
         if (window.IsVisible)
         {
             window.Hide();
+        }
+        else if (window is MainWindow mainWindow)
+        {
+            mainWindow.ShowAtPreferredLocation();
+            window.Activate();
         }
         else
         {

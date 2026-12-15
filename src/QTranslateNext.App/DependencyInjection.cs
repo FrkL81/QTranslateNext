@@ -6,7 +6,6 @@ using QTranslateNext.Infrastructure.Language;
 using QTranslateNext.Infrastructure.Platform;
 using QTranslateNext.Infrastructure.Providers;
 using QTranslateNext.Infrastructure.Storage;
-using QTranslateNext.App.Platform;
 using QTranslateNext.App.Services;
 using QTranslateNext.App.ViewModels;
 using QTranslateNext.Infrastructure.Diagnostics;

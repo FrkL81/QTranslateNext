@@ -372,7 +372,7 @@ public sealed class Win32HotkeyService : IHotkeyService
         }
     }
 
-    private static bool TryParseGesture(string gesture, out uint modifiers, out uint key)
+    public static bool TryParseGesture(string gesture, out uint modifiers, out uint key)
     {
         modifiers = 0;
         key = 0;
@@ -411,7 +411,7 @@ public sealed class Win32HotkeyService : IHotkeyService
         return key != 0;
     }
 
-    private static bool TryParseKey(string key, out uint virtualKey)
+    public static bool TryParseKey(string key, out uint virtualKey)
     {
         virtualKey = 0;
         if (key.Length == 1 && char.IsLetterOrDigit(key[0]))
@@ -430,8 +430,8 @@ public sealed class Win32HotkeyService : IHotkeyService
             case "backspace": virtualKey = 0x08; return true;
         }
 
-        if (key.Length == 2 && key[0] is 'f' or 'F' &&
-            int.TryParse(key[1].ToString(), out var functionKey) && functionKey is >= 1 and <= 12)
+        if (key.Length is >= 2 and <= 3 && key[0] is 'f' or 'F' &&
+            int.TryParse(key[1..], out var functionKey) && functionKey is >= 1 and <= 12)
         {
             virtualKey = (uint)(0x70 + functionKey - 1);
             return true;

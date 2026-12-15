@@ -1,8 +1,11 @@
+using System.Runtime.Versioning;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
+using QTranslateNext.App.Services;
 using QTranslateNext.App.ViewModels;
 using QTranslateNext.Core.Abstractions;
+using QTranslateNext.Infrastructure.Platform;
 using AvaloniaWindowState = Avalonia.Controls.WindowState;
 using CoreWindowState = QTranslateNext.Core.Models.WindowState;
 
@@ -59,6 +62,15 @@ public partial class MainWindow : Window
             }
         };
         _viewModel.FocusSourceRequested += (_, _) => FocusSource();
+        PropertyChanged += (_, args) =>
+        {
+            if (args.Property.Name == nameof(WindowState) &&
+                WindowState == AvaloniaWindowState.Minimized &&
+                _settings.Current.Ui.MinimizeToTray)
+            {
+                Hide();
+            }
+        };
 
         Topmost = _viewModel.IsPinned;
         UpdateLayoutMode();
@@ -85,6 +97,36 @@ public partial class MainWindow : Window
         Grid.SetRow(TranslationPanel, compact ? 1 : 0);
 
         _viewModel.IsCompact = compact;
+    }
+
+    /// <summary>Muestra la ventana respetando Placement y devolviendo el estado desde minimizado.</summary>
+    [SupportedOSPlatform("windows")]
+    public void ShowAtPreferredLocation()
+    {
+        if (WindowState == AvaloniaWindowState.Minimized)
+        {
+            WindowState = AvaloniaWindowState.Normal;
+        }
+
+        var cursor = CursorPosition.Get();
+        var screen = Screens.ScreenFromPoint(new PixelPoint(cursor.X, cursor.Y)) ?? Screens.Primary;
+        var area = screen?.WorkingArea ?? new PixelRect(0, 0, 1920, 1080);
+        var windowState = _settings.Current.Ui.Window;
+        var last = windowState.X is { } x && windowState.Y is { } y
+            ? new ScreenPoint(x, y)
+            : (ScreenPoint?)null;
+
+        var position = WindowPlacementCalculator.Calculate(
+            _settings.Current.Ui.Placement,
+            new ScreenRect(area.X, area.Y, area.Width, area.Height),
+            Bounds.Width > 0 ? Bounds.Width : Width,
+            Bounds.Height > 0 ? Bounds.Height : Height,
+            new ScreenPoint(cursor.X, cursor.Y),
+            last);
+
+        WindowStartupLocation = WindowStartupLocation.Manual;
+        Position = new PixelPoint(position.X, position.Y);
+        Show();
     }
 
     public void FocusSource() => SourceTextBox.Focus();
