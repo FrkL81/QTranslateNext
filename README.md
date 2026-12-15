@@ -2,12 +2,13 @@
 
 Herramienta de escritorio para Windows 10/11 que traduce texto seleccionado con un modelo LLM compatible con OpenAI. Ventana compacta, resultados en streaming, atajos globales y residente en la bandeja. Sin telemetría.
 
-Implementación del MVP según `spec.md` v0.4.2 y `contracts.md` v2.1, con las correcciones de las órdenes 002, 003 y 004 (documentación de diseño en `docs/`, carpeta ignorada por git).
+Implementación del MVP según `spec.md` v0.4.2 y `contracts.md` v2.1, con las correcciones de las órdenes 002 a 006 (documentación de diseño en `docs/`, carpeta ignorada por git).
 
 ## Requisitos
 
 - Windows 10/11
-- .NET 10 SDK (fijado en `global.json`)
+- Para compilar desde el código: .NET 10 SDK (fijado en `global.json`)
+- Para ejecutar el `.exe` portable: **.NET 10 Desktop Runtime** (`Microsoft.WindowsDesktop.App`) instalado en Windows
 - Un endpoint compatible con la API de OpenAI (OpenAI, Ollama, LM Studio, un gateway propio, etc.)
 
 No hay modelo ni endpoint por defecto: debes configurarlos.
@@ -31,15 +32,23 @@ dotnet run --project src/QTranslateNext.App
 
 ## Publicación portable (archivo único)
 
-No hace falta tener .NET instalado en el equipo de destino. Desde la raíz del repositorio:
+El perfil `PortableWinX64` genera **un único `.exe` dependiente del framework** (`SelfContained=false`): el equipo de destino necesita tener instalado **.NET 10 Desktop/Runtime** (`Microsoft.WindowsDesktop.App`). Desde la raíz del repositorio:
 
 ```powershell
-dotnet publish src/QTranslateNext.App/QTranslateNext.App.csproj -c Release -p:PublishProfile=PortableWinX64 -p:DebugType=none
+dotnet publish src/QTranslateNext.App/QTranslateNext.App.csproj -c Release -p:PublishProfile=PortableWinX64
 ```
 
-El resultado es **un único archivo** en `publish/win-x64/QTranslateNext.App.exe` (~118 MB, `win-x64`, self-contained, `PublishSingleFile`, comprimido y con bibliotecas nativas extraídas). El perfil `Properties/PublishProfiles/PortableWinX64.pubxml` fija esas opciones; no se usa `PublishTrimmed` para no romper reflexión de Avalonia, Lingua o `System.Text.Json`. `publish/` está ignorado por git.
+El resultado es `publish/win-x64/QTranslateNext.App.exe` (104.608.010 bytes, ~99,76 MiB; `win-x64`, `PublishSingleFile`, sin DLLs ni PDBs al lado). El perfil `Properties/PublishProfiles/PortableWinX64.pubxml` fija `win-x64`, archivo único, bibliotecas nativas extraídas y sin `PublishTrimmed` (para no romper reflexión de Avalonia, Lingua o `System.Text.Json`). El SDK 10 no permite comprimir un *single-file* framework-dependent (`NETSDK1176`), así que la compresión se anula solo en este modo; el perfil conserva la preferencia para publicaciones autocontenidas. `publish/` está ignorado por git.
 
-Los modelos de Lingua se incrustan como recursos en la aplicación y se extraen la primera vez a `%TEMP%\QTranslateNext\LinguaModels`; por eso no hay una carpeta `Lingua` junto al `.exe`. Copia solo el `.exe` a otra máquina Windows x64 y ejecútalo. Para probarlo sin endpoint: `$env:QTN_MOCK="1"; .\QTranslateNext.App.exe`.
+Los modelos de Lingua se incrustan como recursos en la aplicación y se extraen la primera vez a `%TEMP%\QTranslateNext\LinguaModels`; por eso no hay una carpeta `Lingua` junto al `.exe`. Copia solo el `.exe` a otra máquina Windows x64 con .NET 10 Desktop y ejecútalo. Para probarlo sin endpoint: `$env:QTN_MOCK="1"; .\QTranslateNext.App.exe`.
+
+Si necesitas llevarlo a un equipo **sin .NET instalado**, genera una variante autocontenida:
+
+```powershell
+dotnet publish src/QTranslateNext.App/QTranslateNext.App.csproj -c Release -p:PublishProfile=PortableWinX64 --self-contained true -p:EnableCompressionInSingleFile=true
+```
+
+Esa variante vuelve a ocupar ~118 MiB (incluye el runtime), tamaño del ejecutable anterior a la orden 006.
 
 ## Configuración de un modelo
 
@@ -80,6 +89,8 @@ La barra inferior incluye **Traducir** y **Limpiar**. Si llega un nuevo texto po
 La ventana abre a **600 × 360 px** (mínimo 420 × 260) y recuerda el tamaño y la posición. Origen y traducción son tarjetas redondeadas; el par resuelto aparece como una insignia discreta, el proveedor se recorta con elipsis y los mensajes largos de estado nunca empujan los botones. El botón **⇄** usa un icono vectorial nítido a cualquier DPI y *Fijar* mantiene un borde sutil cuando está activo. El panel de historial mide 300 px, con **Buscar** siempre visible y las flechas de paginación juntas.
 
 Hay cuatro temas en **Ajustes → Apariencia**: **Oscuro**, **Claro**, **Suave (intermedio)** y **Sistema**. *Suave* usa una pizarra equilibrada (`#252A34` / `#2F3643` / `#282E39`) con acento índigo; se aplica en caliente. Los antiguos valores `dark`, `light` y `system` de `settings.json` siguen leyéndose correctamente.
+
+Con **Iniciar minimizada en la bandeja** activado, la ventana no se crea como principal ni se muestra: solo quedan el icono de bandeja y los atajos, y el log registra `startup mode=minimized-to-tray`. Un `Maximized=true` heredado de `settings.json` no se impone; la primera apertura (*Mostrar*, `Ctrl+Alt+W`, `Ctrl+Alt+Q`, portapapeles o segunda instancia) usa tamaño normal. La ventana oculta o minimizada nunca sobrescribe la geometría guardada. Al cerrar con **X**, `CloseToTray=false` termina la aplicación y `CloseToTray=true` la oculta en la bandeja (el ciclo de vida usa `OnExplicitShutdown`).
 
 ## Icono oficial
 
@@ -181,7 +192,10 @@ La dependencia apunta siempre hacia el Core (contracts §1). Sin telemetría; la
 35. **Tema Suave**: selecciona *Suave (intermedio)*, comprueba el cambio en caliente y que el log registra `theme applied mode=Soft variant=Soft`; reinicia y verifica que persiste. Alterna con **Oscuro** y confirma que el paso a negro profundo es evidente.
 36. **Migración de atajo**: arranca con un `settings.json` que tenga `Ctrl+Alt+Space`; debe cambiar a `Ctrl+Alt+W` una sola vez, con `settings migrated schema=0->2` en el log. Cambia el valor a mano, reinicia y comprueba que ya no se toca.
 37. **Restaurar atajos**: en *Ajustes → Atajos*, pulsa **Restaurar por defecto**, guarda y verifica los seis valores de fábrica.
-38. **Portable**: copia solo `publish/win-x64/QTranslateNext.App.exe` a una carpeta vacía, arráncalo con `QTN_MOCK=1` y comprueba que abre, detecta idiomas y escribe logs sin DLLs ni runtime externo.
+38. **Portable framework-dependent**: copia solo `publish/win-x64/QTranslateNext.App.exe` (104.608.010 bytes) a una carpeta vacía, arráncalo con `QTN_MOCK=1` y comprueba que abre, detecta idiomas y escribe logs sin DLLs ni PDBs al lado (necesita .NET 10 Desktop instalado).
+39. **Inicio minimizado real**: activa *Iniciar minimizada en la bandeja*, pon `"Maximized": true` en `settings.json` y reinicia. No debe aparecer ventana alguna; el log debe mostrar `startup mode=minimized-to-tray`.
+40. **Apertura tras inicio minimizado**: desde el estado anterior pulsa *Mostrar* en la bandeja, `Ctrl+Alt+W` y `Ctrl+Alt+Q`; la ventana debe abrirse a tamaño normal y en la ubicación configurada, sin geometría corrupta.
+41. **Cierre con `CloseToTray=false`**: desactiva *Cerrar a la bandeja*, cierra con **X** y comprueba que el proceso termina; reactívalo y comprueba que **X** solo oculta la ventana.
 
 ## Límites conocidos
 
@@ -192,4 +206,4 @@ La dependencia apunta siempre hacia el Core (contracts §1). Sin telemetría; la
 - Sin OCR, sin sincronización entre dispositivos y sin alternativas/explicaciones de traducción (post-MVP).
 - La detección automática usa Lingua en modo de baja precisión; textos muy cortos pueden clasificarse con baja confianza. El par resuelto siempre queda visible en la barra de estado.
 
-Detalle de ejecución, desviaciones y dependencias: `docs/reportes/reporte_001.md` (MVP), `docs/reportes/reporte_002.md`, `docs/reportes/reporte_003.md` y `docs/reportes/reporte_004.md` (correcciones).
+Detalle de ejecución, desviaciones y dependencias: `docs/reportes/reporte_001.md` (MVP), `docs/reportes/reporte_002.md`, `docs/reportes/reporte_003.md`, `docs/reportes/reporte_004.md`, `docs/reportes/reporte_005.md` y `docs/reportes/reporte_006.md` (correcciones).
