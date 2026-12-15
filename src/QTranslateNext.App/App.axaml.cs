@@ -20,6 +20,12 @@ namespace QTranslateNext.App;
 [SupportedOSPlatform("windows")]
 public partial class App : Application
 {
+    /// <summary>
+    /// Variante intermedia: hereda los recursos Fluent de Dark y sustituye las
+    /// superficies por la paleta pizarra definida en App.axaml.
+    /// </summary>
+    public static readonly ThemeVariant SoftThemeVariant = new("Soft", ThemeVariant.Dark);
+
     public static IServiceProvider Services { get; set; } = null!;
 
     private static event Action? ActivateRequested;
@@ -192,6 +198,7 @@ public partial class App : Application
         {
             ThemeMode.Dark => ThemeVariant.Dark,
             ThemeMode.Light => ThemeVariant.Light,
+            ThemeMode.Soft => SoftThemeVariant,
             _ => ThemeVariant.Default
         };
     }

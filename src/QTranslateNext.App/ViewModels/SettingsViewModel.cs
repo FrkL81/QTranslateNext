@@ -10,6 +10,12 @@ using QTranslateNext.Infrastructure.Storage;
 
 namespace QTranslateNext.App.ViewModels;
 
+/// <summary>Entrada legible del desplegable de temas.</summary>
+public sealed record ThemeChoice(ThemeMode Value, string Label)
+{
+    public override string ToString() => Label;
+}
+
 /// <summary>Estado editable de la ventana de ajustes (spec §3.5, H6).</summary>
 public partial class SettingsViewModel : ObservableObject
 {
@@ -46,6 +52,7 @@ public partial class SettingsViewModel : ObservableObject
         RefreshLanguageOptions(AvailableLanguageCodes);
         CurrentProfile = current.CurrentProfile;
         Theme = current.Ui.Theme;
+        SelectedTheme = Themes.First(choice => choice.Value == Theme);
         CloseToTray = current.Ui.CloseToTray;
         MinimizeToTray = current.Ui.MinimizeToTray;
         StartWithSystem = current.Ui.StartWithSystem;
@@ -75,6 +82,7 @@ public partial class SettingsViewModel : ObservableObject
     [ObservableProperty] private string availableLanguageCodes = string.Empty;
     [ObservableProperty] private string currentProfile = "Standard";
     [ObservableProperty] private ThemeMode theme;
+    [ObservableProperty] private ThemeChoice? selectedTheme;
     [ObservableProperty] private bool closeToTray;
     [ObservableProperty] private bool minimizeToTray;
     [ObservableProperty] private bool startWithSystem;
@@ -103,7 +111,14 @@ public partial class SettingsViewModel : ObservableObject
     public IReadOnlyList<string> Profiles { get; } =
         ["Standard", "Technical", "Programming", "Academic", "Informal"];
 
-    public IReadOnlyList<ThemeMode> Themes { get; } = Enum.GetValues<ThemeMode>();
+    /// <summary>Orden visible: Oscuro, Claro, Suave (intermedio), Sistema.</summary>
+    public IReadOnlyList<ThemeChoice> Themes { get; } =
+    [
+        new(ThemeMode.Dark, "Oscuro"),
+        new(ThemeMode.Light, "Claro"),
+        new(ThemeMode.Soft, "Suave (intermedio)"),
+        new(ThemeMode.System, "Sistema")
+    ];
 
     public IReadOnlyList<WindowPlacement> Placements { get; } = Enum.GetValues<WindowPlacement>();
 
@@ -274,6 +289,17 @@ public partial class SettingsViewModel : ObservableObject
         finally
         {
             IsTestingConnection = false;
+        }
+    }
+
+    partial void OnThemeChanged(ThemeMode value)
+        => SelectedTheme = Themes.FirstOrDefault(choice => choice.Value == value);
+
+    partial void OnSelectedThemeChanged(ThemeChoice? value)
+    {
+        if (value is not null)
+        {
+            Theme = value.Value;
         }
     }
 

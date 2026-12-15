@@ -1,8 +1,84 @@
 <Application xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:fluent="clr-namespace:Avalonia.Themes.Fluent;assembly=Avalonia.Themes.Fluent"
+             xmlns:local="clr-namespace:QTranslateNext.App"
              x:Class="QTranslateNext.App.App"
              RequestedThemeVariant="Dark">
     <Application.Styles>
-        <FluentTheme />
+        <!-- FluentTheme.Palettes solo admite Light y Dark. Soft hereda de Dark y
+             aporta sus propias superficies mediante los recursos semánticos. -->
+        <FluentTheme DensityStyle="Normal">
+            <FluentTheme.Palettes>
+                <fluent:ColorPaletteResources x:Key="Dark"
+                    Accent="#FF5E81AC"
+                    AltHigh="#FF1E222A" AltMediumHigh="#FF252A34" AltMedium="#FF2F3643"
+                    AltMediumLow="#FF282E39" AltLow="#FF16191F"
+                    BaseHigh="#FFE5E9F0" BaseMediumHigh="#FFC3CBD6" BaseMedium="#FFA3AEBF"
+                    BaseMediumLow="#FF7E8998" BaseLow="#FF3E4756"
+                    ChromeAltLow="#FFA3AEBF" ChromeBlackHigh="#FF0B0D11" ChromeBlackLow="#FF3E4756"
+                    ChromeBlackMedium="#FF282E39" ChromeBlackMediumLow="#FF1E222A"
+                    ChromeDisabledHigh="#FF2F3643" ChromeDisabledLow="#FF7E8998" ChromeGray="#FF7E8998"
+                    ChromeHigh="#FF3E4756" ChromeLow="#FF16191F" ChromeMedium="#FF252A34"
+                    ChromeMediumLow="#FF1E222A" ChromeWhite="#FFF3F5F8"
+                    ErrorText="#FFFF8A80" ListLow="#FF252A34" ListMedium="#FF2F3643"
+                    RegionColor="#FF16191F" />
+                <fluent:ColorPaletteResources x:Key="Light"
+                    Accent="#FF4F7CAC"
+                    AltHigh="#FFFFFFFF" AltMediumHigh="#FFF8FAFC" AltMedium="#FFF3F5F8"
+                    AltMediumLow="#FFE9EDF3" AltLow="#FFDCE1E8"
+                    BaseHigh="#FF1F2937" BaseMediumHigh="#FF374151" BaseMedium="#FF5B6675"
+                    BaseMediumLow="#FF8B95A3" BaseLow="#FFDCE1E8"
+                    ChromeAltLow="#FF374151" ChromeBlackHigh="#FF1F2937" ChromeBlackLow="#FF5B6675"
+                    ChromeBlackMedium="#FF8B95A3" ChromeBlackMediumLow="#FFDCE1E8"
+                    ChromeDisabledHigh="#FFE9EDF3" ChromeDisabledLow="#FF8B95A3" ChromeGray="#FF8B95A3"
+                    ChromeHigh="#FFDCE1E8" ChromeLow="#FFE9EDF3" ChromeMedium="#FFF3F5F8"
+                    ChromeMediumLow="#FFF8FAFC" ChromeWhite="#FFFFFFFF"
+                    ErrorText="#FFB3261E" ListLow="#FFF3F5F8" ListMedium="#FFE9EDF3"
+                    RegionColor="#FFF3F5F8" />
+            </FluentTheme.Palettes>
+        </FluentTheme>
+
+        <!-- Cabeceras discretas y botones secundarios sin el aspecto llamativo por defecto. -->
+        <Style Selector="ToggleButton.quiet">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Padding" Value="2,1" />
+            <Setter Property="FontSize" Value="11" />
+            <Setter Property="Foreground" Value="{DynamicResource MutedTextBrush}" />
+        </Style>
+        <Style Selector="ToggleButton.quiet:pointerover /template/ ContentPresenter">
+            <Setter Property="Background" Value="Transparent" />
+        </Style>
     </Application.Styles>
+
+    <Application.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.ThemeDictionaries>
+                <ResourceDictionary x:Key="Dark">
+                    <SolidColorBrush x:Key="WindowSurfaceBrush" Color="#FF16191F" />
+                    <SolidColorBrush x:Key="CardSurfaceBrush" Color="#FF1E222A" />
+                    <SolidColorBrush x:Key="InputSurfaceBrush" Color="#FF252A34" />
+                    <SolidColorBrush x:Key="SubtleBorderBrush" Color="#FF39414E" />
+                    <SolidColorBrush x:Key="MutedTextBrush" Color="#FFA3AEBF" />
+                    <SolidColorBrush x:Key="BadgeSurfaceBrush" Color="#FF2F3643" />
+                </ResourceDictionary>
+                <ResourceDictionary x:Key="Light">
+                    <SolidColorBrush x:Key="WindowSurfaceBrush" Color="#FFF3F5F8" />
+                    <SolidColorBrush x:Key="CardSurfaceBrush" Color="#FFFFFFFF" />
+                    <SolidColorBrush x:Key="InputSurfaceBrush" Color="#FFFFFFFF" />
+                    <SolidColorBrush x:Key="SubtleBorderBrush" Color="#FFDCE1E8" />
+                    <SolidColorBrush x:Key="MutedTextBrush" Color="#FF5B6675" />
+                    <SolidColorBrush x:Key="BadgeSurfaceBrush" Color="#FFE9EDF3" />
+                </ResourceDictionary>
+                <ResourceDictionary x:Key="{x:Static local:App.SoftThemeVariant}">
+                    <SolidColorBrush x:Key="WindowSurfaceBrush" Color="#FF252A34" />
+                    <SolidColorBrush x:Key="CardSurfaceBrush" Color="#FF2F3643" />
+                    <SolidColorBrush x:Key="InputSurfaceBrush" Color="#FF282E39" />
+                    <SolidColorBrush x:Key="SubtleBorderBrush" Color="#FF3E4756" />
+                    <SolidColorBrush x:Key="MutedTextBrush" Color="#FFA3AEBF" />
+                    <SolidColorBrush x:Key="BadgeSurfaceBrush" Color="#FF354154" />
+                </ResourceDictionary>
+            </ResourceDictionary.ThemeDictionaries>
+        </ResourceDictionary>
+    </Application.Resources>
 </Application>

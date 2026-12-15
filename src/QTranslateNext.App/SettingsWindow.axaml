@@ -75,7 +75,7 @@
       <TabItem Header="Apariencia">
         <StackPanel Spacing="8" Margin="6">
           <TextBlock Text="Tema" />
-          <ComboBox ItemsSource="{Binding Themes}" SelectedItem="{Binding Theme}" />
+          <ComboBox ItemsSource="{Binding Themes}" SelectedItem="{Binding SelectedTheme}" />
           <CheckBox Content="Copiar el resultado automáticamente" IsChecked="{Binding AutoCopyResult}" />
           <CheckBox Content="Siempre encima" IsChecked="{Binding AlwaysOnTop}" />
           <TextBlock Text="Posición al aparecer" />
