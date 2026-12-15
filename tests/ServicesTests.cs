@@ -85,6 +85,18 @@ public class ServicesTests
     }
 
     [Fact]
+    public void LinguaModels_AreEmbeddedForSingleFilePublish()
+    {
+        var resources = typeof(LinguaLanguageDetector).Assembly.GetManifestResourceNames()
+            .Where(name => name.StartsWith("LinguaModels.", StringComparison.Ordinal))
+            .ToArray();
+
+        Assert.True(resources.Length > 300, $"Solo {resources.Length} modelos incrustados.");
+        Assert.Contains(resources, name => name.Contains("bigrams", StringComparison.Ordinal));
+        Assert.Contains(resources, name => name.Contains("unigrams", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public async Task Terminology_FindMatchesUsesWholeWordsAndLongestFirst()
     {
         var repository = new InMemoryTerminologyRepository

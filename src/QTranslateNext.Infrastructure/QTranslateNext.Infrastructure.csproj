@@ -15,12 +15,34 @@
   <ItemGroup>
     <!-- System.Text.Json se usa desde el BCL de .NET 10 (sin PackageReference: evita NU1510). -->
     <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.16" />
-    <PackageReference Include="SearchPioneer.Lingua" Version="2.1.0" />
+    <PackageReference Include="SearchPioneer.Lingua" Version="2.1.0" GeneratePathProperty="true" />
     <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="10.0.1" />
   </ItemGroup>
 
   <ItemGroup>
     <EmbeddedResource Include="Resources\Prompts\*.md" />
   </ItemGroup>
+
+  <!-- Lingua lee modelos desde disco. Para el archivo único se incrustan como
+       recursos y se extraen a %TEMP%\QTranslateNext\LinguaModels en el primer arranque. -->
+  <ItemGroup>
+    <LinguaModelFile Include="$(PkgSearchPioneer_Lingua)\contentFiles\any\any\Lingua\LanguageModels\**\*.br" />
+    <EmbeddedResource Include="@(LinguaModelFile)">
+      <LogicalName>LinguaModels.%(RecursiveDir)%(Filename)%(Extension)</LogicalName>
+    </EmbeddedResource>
+    <Content Update="@(LinguaModelFile)">
+      <CopyToOutputDirectory>Never</CopyToOutputDirectory>
+      <CopyToPublishDirectory>Never</CopyToPublishDirectory>
+      <ExcludeFromSingleFile>true</ExcludeFromSingleFile>
+    </Content>
+  </ItemGroup>
+
+  <!-- El target del paquete copia además la carpeta después del Build; se anula
+       para que publish/win-x64 no contenga archivos sueltos de Lingua. -->
+  <Target Name="DisableLinguaModelFolderCopy" BeforeTargets="CopyFiles">
+    <ItemGroup>
+      <Files Remove="@(Files)" />
+    </ItemGroup>
+  </Target>
 
 </Project>

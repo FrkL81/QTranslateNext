@@ -53,6 +53,12 @@ public sealed class LinguaLanguageDetector : ILanguageDetector, IDisposable
             ["Sotho"] = "st"
         };
 
+    private const string ResourcePrefix = "LinguaModels.";
+
+    private static readonly Lazy<string> ModelsDirectory = new(
+        ExtractModels,
+        LazyThreadSafetyMode.ExecutionAndPublication);
+
     private readonly object _sync = new();
     private readonly ISettingsService? _settings;
     private global::Lingua.LanguageDetector _detector;
@@ -132,10 +138,70 @@ public sealed class LinguaLanguageDetector : ILanguageDetector, IDisposable
             codes = [global::Lingua.Language.Spanish, global::Lingua.Language.English];
         }
 
-        return global::Lingua.LanguageDetectorBuilder
+        var builder = global::Lingua.LanguageDetectorBuilder
             .FromLanguages(codes)
-            .WithLowAccuracyMode()
-            .Build();
+            .WithLowAccuracyMode();
+
+        var directory = ModelsDirectory.Value;
+        if (directory.Length > 0)
+        {
+            builder = builder.WithLanguageModelsDirectory(directory);
+        }
+
+        return builder.Build();
+    }
+
+    /// <summary>
+    /// Lingua solo carga modelos desde disco. En la publicación de archivo único
+    /// los modelos viajan como recursos incrustados y se extraen una sola vez.
+    /// </summary>
+    private static string ExtractModels()
+    {
+        var assembly = typeof(LinguaLanguageDetector).Assembly;
+        var resources = assembly.GetManifestResourceNames()
+            .Where(name => name.StartsWith(ResourcePrefix, StringComparison.Ordinal))
+            .ToArray();
+        if (resources.Length == 0)
+        {
+            return string.Empty;
+        }
+
+        var root = Path.Combine(Path.GetTempPath(), "QTranslateNext", "LinguaModels");
+        Directory.CreateDirectory(root);
+
+        foreach (var name in resources)
+        {
+            var relative = name[ResourcePrefix.Length..].Replace('\\', '/');
+            var parts = relative.Split('/');
+            if (parts.Length < 2)
+            {
+                continue;
+            }
+
+            var languageDirectory = Path.Combine(root, parts[^2]);
+            var target = Path.Combine(languageDirectory, parts[^1]);
+            if (File.Exists(target))
+            {
+                continue;
+            }
+
+            Directory.CreateDirectory(languageDirectory);
+            using var source = assembly.GetManifestResourceStream(name);
+            if (source is null)
+            {
+                continue;
+            }
+
+            var temporary = target + ".tmp";
+            using (var output = File.Create(temporary))
+            {
+                source.CopyTo(output);
+            }
+
+            File.Move(temporary, target, overwrite: true);
+        }
+
+        return root;
     }
 
     private static global::Lingua.Language? NormalizeCode(string code)

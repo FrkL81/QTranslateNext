@@ -4,6 +4,9 @@ docs/
 # Compilación
 bin/
 obj/
+
+# Publicación portable (binarios pesados, no se versionan)
+publish/
 [Dd]ebug/
 [Rr]elease/
 x64/

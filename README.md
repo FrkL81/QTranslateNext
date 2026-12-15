@@ -29,6 +29,18 @@ dotnet run --project src/QTranslateNext.App
 
 `QTN_MOCK=1` activa un proveedor simulado que emite el texto por fragmentos; permite comprobar el streaming y la cancelación.
 
+## Publicación portable (archivo único)
+
+No hace falta tener .NET instalado en el equipo de destino. Desde la raíz del repositorio:
+
+```powershell
+dotnet publish src/QTranslateNext.App/QTranslateNext.App.csproj -c Release -p:PublishProfile=PortableWinX64 -p:DebugType=none
+```
+
+El resultado es **un único archivo** en `publish/win-x64/QTranslateNext.App.exe` (~118 MB, `win-x64`, self-contained, `PublishSingleFile`, comprimido y con bibliotecas nativas extraídas). El perfil `Properties/PublishProfiles/PortableWinX64.pubxml` fija esas opciones; no se usa `PublishTrimmed` para no romper reflexión de Avalonia, Lingua o `System.Text.Json`. `publish/` está ignorado por git.
+
+Los modelos de Lingua se incrustan como recursos en la aplicación y se extraen la primera vez a `%TEMP%\QTranslateNext\LinguaModels`; por eso no hay una carpeta `Lingua` junto al `.exe`. Copia solo el `.exe` a otra máquina Windows x64 y ejecútalo. Para probarlo sin endpoint: `$env:QTN_MOCK="1"; .\QTranslateNext.App.exe`.
+
 ## Configuración de un modelo
 
 1. Abre **Ajustes** (botón de la barra superior o menú de bandeja).
@@ -59,7 +71,7 @@ Si el proveedor devuelve un error de clave, límite de uso o caída, la ventana 
 | `Ctrl+L` | Foco en el texto de origen |
 | `Ctrl+Shift+S` | Intercambiar idiomas |
 
-Todos son configurables en **Ajustes → Atajos** (se admiten `F1` a `F12`). Si ya tenías un `settings.json` de una versión anterior, tu atajo guardado se conserva; cámbialo a `Ctrl+Alt+W` en ese panel si quieres adoptar el nuevo valor por defecto (`Ctrl+Alt+Space` solía chocar con lanzadores y teclados IME de Windows). La bandeja ofrece *Mostrar*, *Traducir portapapeles*, *Pausar atajos*, *Ajustes* y *Salir*. La captura ocurre **antes** de mostrar o activar la ventana, para que el foco siga en la aplicación de origen; espera a que se suelten los modificadores y usa `Ctrl+Insert` como segundo intento.
+Todos son configurables en **Ajustes → Atajos** (se admiten `F1` a `F12`). Los `settings.json` anteriores con `Ctrl+Alt+Space` se migran **una sola vez** a `Ctrl+Alt+W` al arrancar (el log registra `settings migrated schema=0->2`); cualquier otro atajo elegido por el usuario se respeta y, desde la versión 2 del esquema, incluso `Ctrl+Alt+Space` se conserva si lo vuelves a seleccionar. El botón **Restaurar por defecto** de esa pestaña devuelve `Ctrl+Alt+Q`, `Ctrl+Alt+W`, doble copia a 500 ms y portapapeles restaurado; aplica pulsando **Guardar**. La bandeja ofrece *Mostrar*, *Traducir portapapeles*, *Pausar atajos*, *Ajustes* y *Salir*. La captura ocurre **antes** de mostrar o activar la ventana, para que el foco siga en la aplicación de origen; espera a que se suelten los modificadores y usa `Ctrl+Insert` como segundo intento.
 
 La barra inferior incluye **Traducir** y **Limpiar**. Si llega un nuevo texto por atajo mientras traduce, se cancela la traducción anterior y se procesa el nuevo. **Limpiar** cancela, vacía origen/resultado/error y devuelve el foco al campo de origen. Redimensionar o mover la ventana ya no restablece el idioma, el perfil ni el proveedor elegidos.
 
@@ -166,7 +178,10 @@ La dependencia apunta siempre hacia el Core (contracts §1). Sin telemetría; la
 32. **Capturas alternas**: traduce manualmente `en → fr`, dispara `Ctrl+Alt+Q` sobre texto en español y comprueba que los combos vuelven a `auto → auto` y el par resuelto es `es → en`; repite con texto en inglés.
 33. **Guardar ajustes sin vaciar combos**: con un par manual visible, guarda la geometría o cambios sin modificar idiomas; los selectores siguen con el mismo valor y no aparece `NullReferenceException` en el log.
 34. **Sin recortes**: con la ventana inicial de 600 × 360, verifica que `auto` y `Standard` se leen completos, el botón **⇄** se ve nítido, el indicador de proveedor se recorta con elipsis, **Buscar** no se corta, `<` y `>` están juntos y **Copiar** sigue visible con un mensaje largo de atajo ocupado. La flecha **▾** de *Origen* no debe aparecer con fondo azul.
-35. **Tema Suave**: selecciona *Suave (intermedio)*, comprueba el cambio en caliente y que el log registra `theme applied mode=Soft variant=Soft`; reinicia y verifica que persiste.
+35. **Tema Suave**: selecciona *Suave (intermedio)*, comprueba el cambio en caliente y que el log registra `theme applied mode=Soft variant=Soft`; reinicia y verifica que persiste. Alterna con **Oscuro** y confirma que el paso a negro profundo es evidente.
+36. **Migración de atajo**: arranca con un `settings.json` que tenga `Ctrl+Alt+Space`; debe cambiar a `Ctrl+Alt+W` una sola vez, con `settings migrated schema=0->2` en el log. Cambia el valor a mano, reinicia y comprueba que ya no se toca.
+37. **Restaurar atajos**: en *Ajustes → Atajos*, pulsa **Restaurar por defecto**, guarda y verifica los seis valores de fábrica.
+38. **Portable**: copia solo `publish/win-x64/QTranslateNext.App.exe` a una carpeta vacía, arráncalo con `QTN_MOCK=1` y comprueba que abre, detecta idiomas y escribe logs sin DLLs ni runtime externo.
 
 ## Límites conocidos
 
