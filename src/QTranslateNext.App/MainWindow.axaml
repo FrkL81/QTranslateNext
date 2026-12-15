@@ -48,6 +48,10 @@
         <TextBlock Text="{Binding StatusText}" DockPanel.Dock="Left" VerticalAlignment="Center"
                    FontSize="12" Margin="0,0,8,0" />
         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="6">
+          <Button Content="Traducir" Command="{Binding TranslateCommand}" Padding="8,3" FontSize="11"
+                  ToolTip.Tip="Traducir (Ctrl+Enter)" IsEnabled="{Binding !IsBusy}" />
+          <Button Content="Limpiar" Command="{Binding ClearCommand}" Padding="8,3" FontSize="11"
+                  ToolTip.Tip="Limpiar origen y traducción" />
           <Button Content="Historial" Command="{Binding ToggleHistoryCommand}" Padding="8,3" FontSize="11" />
           <Button Content="Copiar" Command="{Binding CopyCommand}" Padding="8,3" FontSize="11" />
           <Button Content="Cancelar" Command="{Binding CancelCommand}" Padding="8,3" FontSize="11"
@@ -77,19 +81,8 @@
           <CheckBox Content="Solo favoritos" IsChecked="{Binding FavoritesOnly}" FontSize="11" />
         </StackPanel>
 
-        <ListBox ItemsSource="{Binding Items}" SelectedItem="{Binding SelectedEntry}"
-                 DockPanel.Dock="Top" Height="150" FontSize="11">
-          <ListBox.ItemTemplate>
-            <DataTemplate>
-              <StackPanel Spacing="2">
-                <TextBlock Text="{Binding OriginalText}" TextTrimming="CharacterEllipsis" />
-                <TextBlock Text="{Binding TranslatedText}" TextTrimming="CharacterEllipsis" Opacity="0.7" />
-              </StackPanel>
-            </DataTemplate>
-          </ListBox.ItemTemplate>
-        </ListBox>
-
-        <TextBlock Text="{Binding StatusText}" DockPanel.Dock="Top" FontSize="10" Opacity="0.7" Margin="0,2,0,4" />
+        <TextBlock Text="{Binding StatusText}" DockPanel.Dock="Bottom" FontSize="10" Opacity="0.7"
+                   Margin="0,2,0,4" />
 
         <WrapPanel DockPanel.Dock="Bottom" Orientation="Horizontal">
           <Button Content="Usar" Command="{Binding UseSelectedCommand}" FontSize="10" Padding="5,2" Margin="0,0,4,4" />
@@ -101,6 +94,17 @@
           <Button Content="&gt;" Command="{Binding NextPageCommand}" FontSize="10" Padding="5,2" Margin="0,0,4,4"
                   IsEnabled="{Binding CanGoForward}" />
         </WrapPanel>
+
+        <ListBox ItemsSource="{Binding Items}" SelectedItem="{Binding SelectedEntry}" FontSize="11">
+          <ListBox.ItemTemplate>
+            <DataTemplate>
+              <StackPanel Spacing="2">
+                <TextBlock Text="{Binding OriginalText}" TextTrimming="CharacterEllipsis" />
+                <TextBlock Text="{Binding TranslatedText}" TextTrimming="CharacterEllipsis" Opacity="0.7" />
+              </StackPanel>
+            </DataTemplate>
+          </ListBox.ItemTemplate>
+        </ListBox>
 
       </DockPanel>
     </Border>

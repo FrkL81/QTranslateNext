@@ -5,6 +5,7 @@ using QTranslateNext.Core.Models;
 using QTranslateNext.Core.Services;
 using QTranslateNext.Infrastructure.Diagnostics;
 using QTranslateNext.Tests.Fakes;
+using CoreWindowState = QTranslateNext.Core.Models.WindowState;
 
 namespace QTranslateNext.Tests.App;
 
@@ -73,6 +74,75 @@ public class MainWindowViewModelTests
     }
 
     [Fact]
+    public async Task GeometrySave_DoesNotResetLanguageOrProfile()
+    {
+        var settings = new FakeSettingsService();
+        var viewModel = CreateViewModel(settings, new ResolvingOrchestrator(
+            new LanguageResolver(new FakeLanguageDetector("en"), settings)));
+
+        viewModel.TargetLanguage = "fr";
+        viewModel.SelectedProfile = "Technical";
+        var geometryOnly = settings.Current with
+        {
+            Ui = settings.Current.Ui with
+            {
+                Window = new CoreWindowState(600, 400, 10, 20, false)
+            }
+        };
+        await settings.SaveAsync(geometryOnly);
+
+        Assert.Equal("fr", viewModel.TargetLanguage);
+        Assert.Equal("Technical", viewModel.SelectedProfile);
+    }
+
+    [Fact]
+    public async Task ClearCommand_ResetsVisibleStateAndCancelsWork()
+    {
+        var settings = new FakeSettingsService();
+        var orchestrator = new DelayingOrchestrator();
+        var viewModel = CreateViewModel(settings, orchestrator);
+
+        viewModel.SourceText = "primero";
+        var running = viewModel.TranslateCommand.ExecuteAsync(null);
+        await orchestrator.FirstStarted.Task;
+        viewModel.HasError = true;
+        viewModel.IsFromCache = true;
+
+        await viewModel.ClearCommand.ExecuteAsync(null);
+        await running;
+
+        Assert.Equal(string.Empty, viewModel.SourceText);
+        Assert.Equal(string.Empty, viewModel.TranslatedText);
+        Assert.Equal(string.Empty, viewModel.ErrorMessage);
+        Assert.False(viewModel.HasError);
+        Assert.False(viewModel.IsFromCache);
+        Assert.Equal("Listo", viewModel.StatusText);
+        Assert.True(orchestrator.FirstCancelled);
+    }
+
+    [Fact]
+    public async Task NewTrigger_CancelsPreviousTranslationAndUsesNewText()
+    {
+        var settings = new FakeSettingsService();
+        var orchestrator = new DelayingOrchestrator();
+        var viewModel = CreateViewModel(settings, orchestrator);
+
+        viewModel.SourceText = "primero";
+        var first = viewModel.TranslateCommand.ExecuteAsync(null);
+        await orchestrator.FirstStarted.Task;
+
+        var second = viewModel.SetSourceAndTranslate("segundo");
+        await orchestrator.SecondCompleted.Task;
+        await second;
+        await first;
+
+        Assert.True(orchestrator.FirstCancelled);
+        Assert.Equal(["primero", "segundo"], orchestrator.SeenTexts);
+        Assert.Equal("segundo", viewModel.SourceText);
+        Assert.Contains("Completado", viewModel.StatusText, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void LanguageSettings_ParseNormalizesConfiguredList()
     {
         var languages = LanguageSettings.Parse("es, en, pt-BR, zh-Hans, BAD_CODE, es");
@@ -99,6 +169,51 @@ public class MainWindowViewModelTests
     private sealed class DelegateDetector(Func<string, LanguageDetection> detect) : ILanguageDetector
     {
         public LanguageDetection Detect(string text) => detect(text);
+    }
+
+    private sealed class DelayingOrchestrator : ITranslationOrchestrator
+    {
+        private int _calls;
+
+        public TaskCompletionSource FirstStarted { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public TaskCompletionSource SecondCompleted { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public List<string> SeenTexts { get; } = [];
+        public bool FirstCancelled { get; private set; }
+
+        public async Task<TranslationResult> TranslateAsync(
+            TranslationRequest request,
+            IProgress<string>? partial = null,
+            CancellationToken cancellationToken = default)
+        {
+            var call = Interlocked.Increment(ref _calls);
+            SeenTexts.Add(request.Text);
+            if (call == 1)
+            {
+                FirstStarted.TrySetResult();
+                try
+                {
+                    await Task.Delay(Timeout.Infinite, cancellationToken);
+                }
+                catch (OperationCanceledException)
+                {
+                    FirstCancelled = true;
+                    throw;
+                }
+            }
+
+            SecondCompleted.TrySetResult();
+            return new TranslationResult(
+                "Traducción",
+                request.Text,
+                "en",
+                request.TargetLanguage ?? "es",
+                request.ProfileName,
+                "Mock",
+                "mock-model",
+                new string('b', 64),
+                DateTime.UtcNow,
+                false);
+        }
     }
 
     private sealed class ResolvingOrchestrator(ILanguageResolver resolver) : ITranslationOrchestrator

@@ -16,7 +16,13 @@ public partial class MainWindowViewModel : ObservableObject
     private readonly IClipboardService _clipboard;
     private readonly ILanguageDetector _detector;
     private readonly IAppLogger _logger;
+    private readonly object _translationSync = new();
+
     private CancellationTokenSource? _cancellation;
+    private Task _activeTranslation = Task.CompletedTask;
+    private LanguageSettings _lastLanguages;
+    private string _lastProfile;
+    private ProviderSettings _lastProvider;
 
     public MainWindowViewModel(
         ITranslationOrchestrator orchestrator,
@@ -38,20 +44,39 @@ public partial class MainWindowViewModel : ObservableObject
         SourceLanguage = "auto";
         TargetLanguage = "auto";
         SelectedProfile = settings.Current.CurrentProfile;
-        RefreshLanguageOptions(settings.Current.Languages);
+        _lastLanguages = settings.Current.Languages;
+        _lastProfile = settings.Current.CurrentProfile;
+        _lastProvider = settings.Current.Provider;
+        RefreshLanguageOptions(_lastLanguages);
         RefreshProviderIndicator();
+
         settings.Changed += (_, updated) =>
         {
-            RefreshLanguageOptions(updated.Languages);
-            SelectedProfile = updated.CurrentProfile;
-            RefreshProviderIndicator();
+            // Guardar la geometría también dispara Changed: solo reaccionamos a bloques cambiados.
+            if (updated.Languages != _lastLanguages)
+            {
+                _lastLanguages = updated.Languages;
+                RefreshLanguageOptions(updated.Languages);
+            }
+
+            if (updated.CurrentProfile != _lastProfile)
+            {
+                _lastProfile = updated.CurrentProfile;
+                SelectedProfile = updated.CurrentProfile;
+            }
+
+            if (updated.Provider != _lastProvider)
+            {
+                _lastProvider = updated.Provider;
+                RefreshProviderIndicator();
+            }
         };
     }
 
     [ObservableProperty] private string sourceText = string.Empty;
     [ObservableProperty] private string translatedText = string.Empty;
     [ObservableProperty] private string sourceLanguage = "auto";
-    [ObservableProperty] private string targetLanguage = "en";
+    [ObservableProperty] private string targetLanguage = "auto";
     [ObservableProperty] private string selectedProfile = "Standard";
     [ObservableProperty] private string statusText = "Listo";
     [ObservableProperty] private bool isBusy;
@@ -76,13 +101,59 @@ public partial class MainWindowViewModel : ObservableObject
     /// <summary>La ventana abre este evento cuando el usuario pulsa Ajustes.</summary>
     public event EventHandler? OpenSettingsRequested;
 
+    /// <summary>Pide a la ventana que devuelva el foco al campo de origen.</summary>
+    public event EventHandler? FocusSourceRequested;
+
     [RelayCommand]
-    private async Task TranslateAsync()
+    private Task TranslateAsync() => StartTranslationAsync(SourceText);
+
+    private async Task StartTranslationAsync(string text)
     {
-        if (IsBusy || string.IsNullOrWhiteSpace(SourceText))
+        Task previous;
+        CancellationTokenSource? previousCancellation;
+        var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var cancellation = new CancellationTokenSource();
+        lock (_translationSync)
+        {
+            previous = _activeTranslation;
+            previousCancellation = _cancellation;
+            _activeTranslation = completion.Task;
+
+            // spec §5.2: un nuevo disparo cancela la traducción anterior y la nueva gana.
+            if (!previous.IsCompleted)
+            {
+                _logger.Info("translation superseded by a new trigger");
+                previousCancellation?.Cancel();
+            }
+
+            _cancellation = cancellation;
+        }
+
+        try
+        {
+            if (!previous.IsCompleted)
+            {
+                await previous.ConfigureAwait(false);
+            }
+
+            previousCancellation?.Dispose();
+            await RunTranslationAsync(text, cancellation).ConfigureAwait(false);
+        }
+        finally
+        {
+            cancellation.Dispose();
+            completion.TrySetResult();
+        }
+    }
+
+    private async Task RunTranslationAsync(string text, CancellationTokenSource cancellation)
+    {
+        if (string.IsNullOrWhiteSpace(text))
         {
             return;
         }
+
+        var token = cancellation.Token;
 
         IsBusy = true;
         HasError = false;
@@ -95,26 +166,23 @@ public partial class MainWindowViewModel : ObservableObject
         double detectionConfidence = 1.0;
         if (IsAuto(SourceLanguage))
         {
-            detectionConfidence = _detector.Detect(SourceText).Confidence;
+            detectionConfidence = _detector.Detect(text).Confidence;
             _logger.Info(
-                $"language detection requested confidence={detectionConfidence:0.000} " +
-                $"textLength={SourceText.Length}");
+                $"language detection requested confidence={detectionConfidence:0.000} textLength={text.Length}");
         }
 
-        _cancellation?.Dispose();
-        _cancellation = new CancellationTokenSource();
-        var progress = new BufferedProgress(text => TranslatedText = text);
+        var progress = new BufferedProgress(fragment => TranslatedText = fragment);
 
         try
         {
             // contracts §7: "auto" en destino se envía como null para aplicar Primary/Secondary.
             var request = new TranslationRequest(
-                SourceText,
+                text,
                 SourceLanguage,
                 IsAuto(TargetLanguage) ? null : TargetLanguage,
                 SelectedProfile);
 
-            var result = await _orchestrator.TranslateAsync(request, progress, _cancellation.Token);
+            var result = await _orchestrator.TranslateAsync(request, progress, token);
 
             progress.Flush(result.TranslatedText);
             TranslatedText = result.TranslatedText;
@@ -124,8 +192,9 @@ public partial class MainWindowViewModel : ObservableObject
             _logger.Info(
                 $"translation resolved source={result.SourceLanguage} target={result.TargetLanguage} " +
                 $"confidence={detectionConfidence:0.000} cached={result.FromCache} " +
-                $"textLength={SourceText.Length} resultLength={result.TranslatedText.Length}");
+                $"textLength={text.Length} resultLength={result.TranslatedText.Length}");
             RefreshProviderIndicator();
+
             if (IsHistoryVisible)
             {
                 _ = History.RefreshAsync();
@@ -133,7 +202,7 @@ public partial class MainWindowViewModel : ObservableObject
 
             if (_settings.Current.Ui.AutoCopyResult)
             {
-                await _clipboard.WriteTextAsync(result.TranslatedText, _cancellation.Token);
+                await _clipboard.WriteTextAsync(result.TranslatedText, token);
             }
         }
         catch (OperationCanceledException)
@@ -141,6 +210,7 @@ public partial class MainWindowViewModel : ObservableObject
             progress.Flush();
             TranslatedText = string.Empty;
             StatusText = "Cancelado";
+            _logger.Info("translation cancelled");
         }
         catch (TranslationException ex)
         {
@@ -149,6 +219,8 @@ public partial class MainWindowViewModel : ObservableObject
             HasError = true;
             ErrorMessage = DescribeError(ex);
             StatusText = "Error";
+            _logger.Warn(
+                $"translation failed kind={ex.Kind} textLength={text.Length}: {ex.Message}");
         }
         catch (Exception ex)
         {
@@ -157,15 +229,47 @@ public partial class MainWindowViewModel : ObservableObject
             HasError = true;
             ErrorMessage = $"Error inesperado: {ex.Message}";
             StatusText = "Error";
+            _logger.Error($"translation failed unexpectedly textLength={text.Length}", ex);
         }
         finally
         {
             IsBusy = false;
+            if (ReferenceEquals(_cancellation, cancellation))
+            {
+                _cancellation = null;
+            }
         }
     }
 
     [RelayCommand]
     private void Cancel() => _cancellation?.Cancel();
+
+    [RelayCommand]
+    private async Task ClearAsync()
+    {
+        Task previous;
+        CancellationTokenSource? cancellation;
+        lock (_translationSync)
+        {
+            previous = _activeTranslation;
+            cancellation = _cancellation;
+        }
+
+        if (!previous.IsCompleted)
+        {
+            cancellation?.Cancel();
+            await previous.ConfigureAwait(false);
+        }
+
+        SourceText = string.Empty;
+        TranslatedText = string.Empty;
+        HasError = false;
+        ErrorMessage = string.Empty;
+        IsFromCache = false;
+        ResolvedLanguagePair = string.Empty;
+        StatusText = "Listo";
+        FocusSourceRequested?.Invoke(this, EventArgs.Empty);
+    }
 
     [RelayCommand]
     private async Task CopyAsync()
@@ -204,13 +308,13 @@ public partial class MainWindowViewModel : ObservableObject
     private void OpenSettings() => OpenSettingsRequested?.Invoke(this, EventArgs.Empty);
 
     [RelayCommand]
-    private void Retry() => TranslateCommand.Execute(null);
+    private void Retry() => _ = StartTranslationAsync(SourceText);
 
     /// <summary>La captura por atajo sustituye el origen y traduce (spec §5.2).</summary>
-    public void SetSourceAndTranslate(string text)
+    public Task SetSourceAndTranslate(string text)
     {
         SourceText = text;
-        TranslateCommand.Execute(null);
+        return StartTranslationAsync(text);
     }
 
     /// <summary>Reutiliza una entrada del historial sin contactar con el proveedor.</summary>

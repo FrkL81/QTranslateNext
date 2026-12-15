@@ -174,7 +174,7 @@ public partial class App : Application
 
             if (result.HasText)
             {
-                viewModel.SetSourceAndTranslate(result.Text!);
+                await viewModel.SetSourceAndTranslate(result.Text!);
             }
             else
             {
@@ -239,7 +239,7 @@ public partial class App : Application
             {
                 window.Show();
                 window.Activate();
-                viewModel.SetSourceAndTranslate(text);
+                await viewModel.SetSourceAndTranslate(text);
             }
         });
 

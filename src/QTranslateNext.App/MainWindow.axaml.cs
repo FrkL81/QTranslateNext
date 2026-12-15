@@ -58,6 +58,7 @@ public partial class MainWindow : Window
                 Topmost = _viewModel.IsPinned;
             }
         };
+        _viewModel.FocusSourceRequested += (_, _) => FocusSource();
 
         Topmost = _viewModel.IsPinned;
         UpdateLayoutMode();
@@ -122,6 +123,7 @@ public partial class MainWindow : Window
             maximized);
 
         _saveDebounce?.Cancel();
+        _saveDebounce?.Dispose();
         _saveDebounce = new CancellationTokenSource();
         var token = _saveDebounce.Token;
 

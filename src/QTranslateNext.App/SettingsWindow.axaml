@@ -15,7 +15,7 @@
                    VerticalAlignment="Center" TextWrapping="Wrap" MaxWidth="330"
                    FontSize="11" Margin="0,0,10,0" />
         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
-          <Button Content="Guardar" Command="{Binding SaveCommand}" />
+          <Button Content="Guardar" Command="{Binding SaveAndCloseCommand}" />
           <Button Content="Cancelar" Command="{Binding CancelCommand}" />
         </StackPanel>
       </DockPanel>

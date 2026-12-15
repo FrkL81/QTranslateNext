@@ -171,6 +171,14 @@ public partial class SettingsViewModel : ObservableObject
         Saved?.Invoke(this, EventArgs.Empty);
     }
 
+    /// <summary>Solo el botón Guardar cierra la ventana; guardados internos de pruebas no.</summary>
+    [RelayCommand]
+    private async Task SaveAndCloseAsync()
+    {
+        await SaveAsync();
+        Closed?.Invoke(this, EventArgs.Empty);
+    }
+
     [RelayCommand]
     private void Cancel() => Closed?.Invoke(this, EventArgs.Empty);
 
