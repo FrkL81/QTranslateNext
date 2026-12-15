@@ -2,7 +2,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         x:Class="QTranslateNext.App.MainWindow"
         x:Name="RootWindow"
-        Width="540" Height="360" MinWidth="400" MinHeight="260"
+        Width="600" Height="360" MinWidth="420" MinHeight="260"
         Background="{DynamicResource WindowSurfaceBrush}"
         Title="QTranslateNext">
 
@@ -19,16 +19,22 @@
             BorderBrush="{DynamicResource SubtleBorderBrush}" BorderThickness="0,0,0,1">
       <Grid ColumnDefinitions="Auto,Auto,Auto,Auto,Auto,*,Auto,Auto"
             VerticalAlignment="Center">
-        <ComboBox Grid.Column="0" MinWidth="82" ItemsSource="{Binding LanguageOptions}"
+        <ComboBox Grid.Column="0" MinWidth="82" Margin="0,0,6,0"
+                  ItemsSource="{Binding LanguageOptions}"
                   SelectedItem="{Binding SourceLanguage}"
                   ToolTip.Tip="Idioma de origen" />
-        <Button Grid.Column="1" Content="⇄" Width="28" Margin="4,0"
+        <Button Grid.Column="1" MinWidth="34" Height="30" Padding="4,2" Margin="0,0,6,0"
+                HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
                 Command="{Binding SwapLanguagesCommand}"
-                ToolTip.Tip="Intercambiar idiomas" />
-        <ComboBox Grid.Column="2" MinWidth="82" ItemsSource="{Binding LanguageOptions}"
+                ToolTip.Tip="Intercambiar idiomas">
+          <PathIcon Data="M2 6 H9 V3 L13 7 L9 11 V8 H2 Z M14 10 H7 V13 L3 9 L7 5 V8 H14 Z"
+                    Width="14" Height="14" />
+        </Button>
+        <ComboBox Grid.Column="2" MinWidth="82" Margin="0,0,6,0"
+                  ItemsSource="{Binding LanguageOptions}"
                   SelectedItem="{Binding TargetLanguage}"
                   ToolTip.Tip="Idioma de destino" />
-        <Border Grid.Column="3" MaxWidth="74" Margin="0,0,4,0" Padding="4,2"
+        <Border Grid.Column="3" MaxWidth="70" Margin="0,0,6,0" Padding="4,2"
                 CornerRadius="4" Background="{DynamicResource BadgeSurfaceBrush}"
                 IsVisible="{Binding HasResolvedLanguagePair}">
           <TextBlock Text="{Binding ResolvedLanguagePair}" FontSize="10"
@@ -36,14 +42,15 @@
                      Foreground="{DynamicResource MutedTextBrush}"
                      ToolTip.Tip="{Binding ResolvedLanguagePair}" />
         </Border>
-        <ComboBox Grid.Column="4" Width="88" ItemsSource="{Binding Profiles}"
+        <ComboBox Grid.Column="4" MinWidth="114" Margin="0,0,6,0"
+                  ItemsSource="{Binding Profiles}"
                   SelectedItem="{Binding SelectedProfile}"
                   ToolTip.Tip="Perfil de traducción" />
         <TextBlock Grid.Column="5" Text="{Binding ProviderIndicator}" FontSize="11"
                    TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
-                   Foreground="{DynamicResource MutedTextBrush}"
+                   Foreground="{DynamicResource MutedTextBrush}" Margin="0,0,6,0"
                    ToolTip.Tip="{Binding ProviderIndicator}" />
-        <ToggleButton Grid.Column="6" Content="Fijar" Classes="quiet" Margin="4,0"
+        <ToggleButton Grid.Column="6" Content="Fijar" Classes="quiet" Margin="0,0,6,0"
                       IsChecked="{Binding IsPinned}" ToolTip.Tip="Mantener siempre encima" />
         <Button Grid.Column="7" Content="Ajustes" FontSize="11" Padding="8,4"
                 Command="{Binding OpenSettingsCommand}" />
@@ -159,7 +166,7 @@
           <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="0,0,0,6">
             <TextBlock Grid.Column="0" Text="Origen" FontWeight="SemiBold"
                        VerticalAlignment="Center" />
-            <ToggleButton Grid.Column="1" Content="▾" Classes="quiet"
+            <ToggleButton Grid.Column="1" Content="▾" Classes="quiet" Padding="2,1"
                           IsChecked="{Binding IsSourceVisible}"
                           ToolTip.Tip="Mostrar u ocultar el texto de origen" />
           </Grid>

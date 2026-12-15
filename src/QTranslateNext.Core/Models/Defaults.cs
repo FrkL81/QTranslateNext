@@ -9,7 +9,7 @@ public static class Defaults
 {
     public const string ProviderName = "OpenAICompatible";
     public const string DefaultProfile = "Standard";
-    public const int WindowWidth = 540;
+    public const int WindowWidth = 600;
     public const int WindowHeight = 360;
 
     public static readonly IReadOnlyList<string> DefaultLanguages =

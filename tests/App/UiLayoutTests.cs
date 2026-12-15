@@ -9,9 +9,9 @@ namespace QTranslateNext.Tests.App;
 public class UiLayoutTests
 {
     [Fact]
-    public void DefaultWindowSize_Is540By360()
+    public void DefaultWindowSize_Is600By360()
     {
-        Assert.Equal(540, Defaults.WindowWidth);
+        Assert.Equal(600, Defaults.WindowWidth);
         Assert.Equal(360, Defaults.WindowHeight);
     }
 
@@ -21,7 +21,7 @@ public class UiLayoutTests
         var main = ReadView("MainWindow.axaml");
         var settings = ReadView("SettingsWindow.axaml");
 
-        Assert.Contains("Width=\"540\" Height=\"360\" MinWidth=\"400\" MinHeight=\"260\"", main);
+        Assert.Contains("Width=\"600\" Height=\"360\" MinWidth=\"420\" MinHeight=\"260\"", main);
         Assert.Contains("ColumnDefinitions=\"Auto,Auto,Auto,Auto,Auto,*,Auto,Auto\"", main);
         Assert.Contains("MinWidth=\"82\"", main);
         Assert.Contains("HasResolvedLanguagePair", main);
@@ -38,6 +38,24 @@ public class UiLayoutTests
         // Ningún color fijo fuera de App.axaml (recursos de tema).
         Assert.DoesNotContain("#", main);
         Assert.DoesNotContain("#", settings);
+    }
+
+    [Fact]
+    public void TopBar_UsesVectorSwapIconAndQuietToggleStyles()
+    {
+        var main = ReadView("MainWindow.axaml");
+        var settings = ReadView("SettingsWindow.axaml");
+        var app = ReadView("App.axaml");
+
+        Assert.Contains("MinWidth=\"34\" Height=\"30\" Padding=\"4,2\"", main);
+        Assert.Contains("<PathIcon", main);
+        Assert.Contains("Width=\"14\" Height=\"14\"", main);
+        Assert.Contains("MinWidth=\"114\"", main);
+        Assert.Contains("Margin=\"0,0,6,0\"", main);
+        Assert.Contains("ToggleButton.quiet:checked /template/ ContentPresenter", app);
+        Assert.Contains("ToggleButton.quiet:pressed /template/ ContentPresenter", app);
+        Assert.Contains("ToggleButton.quiet:checked", app);
+        Assert.Contains("Restaurar por defecto", settings);
     }
 
     [Fact]

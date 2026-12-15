@@ -52,16 +52,28 @@
             <Setter Property="Padding" Value="10,5" />
         </Style>
 
-        <!-- Cabeceras discretas y botones secundarios sin el aspecto llamativo por defecto. -->
+        <!-- Cabeceras discretas y botones secundarios sin el rectángulo azul de acento. -->
         <Style Selector="ToggleButton.quiet">
             <Setter Property="Background" Value="Transparent" />
             <Setter Property="BorderThickness" Value="0" />
-            <Setter Property="Padding" Value="2,1" />
+            <Setter Property="BorderBrush" Value="Transparent" />
+            <Setter Property="CornerRadius" Value="6" />
+            <Setter Property="Padding" Value="8,4" />
             <Setter Property="FontSize" Value="11" />
             <Setter Property="Foreground" Value="{DynamicResource MutedTextBrush}" />
         </Style>
         <Style Selector="ToggleButton.quiet:pointerover /template/ ContentPresenter">
             <Setter Property="Background" Value="Transparent" />
+        </Style>
+        <Style Selector="ToggleButton.quiet:checked /template/ ContentPresenter">
+            <Setter Property="Background" Value="Transparent" />
+        </Style>
+        <Style Selector="ToggleButton.quiet:pressed /template/ ContentPresenter">
+            <Setter Property="Background" Value="Transparent" />
+        </Style>
+        <Style Selector="ToggleButton.quiet:checked">
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="BorderBrush" Value="{DynamicResource SubtleBorderBrush}" />
         </Style>
     </Application.Styles>
 

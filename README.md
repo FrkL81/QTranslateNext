@@ -65,7 +65,7 @@ La barra inferior incluye **Traducir** y **Limpiar**. Si llega un nuevo texto po
 
 ## Interfaz y temas
 
-La ventana abre a **540 × 360 px** (mínimo 400 × 260) y recuerda el tamaño y la posición. Origen y traducción son tarjetas redondeadas; el par resuelto aparece como una insignia discreta, el proveedor se recorta con elipsis y los mensajes largos de estado nunca empujan los botones. El panel de historial mide 300 px, con **Buscar** siempre visible y las flechas de paginación juntas.
+La ventana abre a **600 × 360 px** (mínimo 420 × 260) y recuerda el tamaño y la posición. Origen y traducción son tarjetas redondeadas; el par resuelto aparece como una insignia discreta, el proveedor se recorta con elipsis y los mensajes largos de estado nunca empujan los botones. El botón **⇄** usa un icono vectorial nítido a cualquier DPI y *Fijar* mantiene un borde sutil cuando está activo. El panel de historial mide 300 px, con **Buscar** siempre visible y las flechas de paginación juntas.
 
 Hay cuatro temas en **Ajustes → Apariencia**: **Oscuro**, **Claro**, **Suave (intermedio)** y **Sistema**. *Suave* usa una pizarra equilibrada (`#252A34` / `#2F3643` / `#282E39`) con acento índigo; se aplica en caliente. Los antiguos valores `dark`, `light` y `system` de `settings.json` siguen leyéndose correctamente.
 
@@ -165,7 +165,7 @@ La dependencia apunta siempre hacia el Core (contracts §1). Sin telemetría; la
 31. **Atajo F12**: configura `Ctrl+F12` en Ajustes, guarda y comprueba que se registra; si está ocupado, el estado muestra los errores de registro.
 32. **Capturas alternas**: traduce manualmente `en → fr`, dispara `Ctrl+Alt+Q` sobre texto en español y comprueba que los combos vuelven a `auto → auto` y el par resuelto es `es → en`; repite con texto en inglés.
 33. **Guardar ajustes sin vaciar combos**: con un par manual visible, guarda la geometría o cambios sin modificar idiomas; los selectores siguen con el mismo valor y no aparece `NullReferenceException` en el log.
-34. **Sin recortes**: con la ventana inicial de 540 × 360, verifica que `auto` se lee completo, el indicador de proveedor se recorta con elipsis, **Buscar** no se corta, `<` y `>` están juntos y **Copiar** sigue visible con un mensaje largo de atajo ocupado.
+34. **Sin recortes**: con la ventana inicial de 600 × 360, verifica que `auto` y `Standard` se leen completos, el botón **⇄** se ve nítido, el indicador de proveedor se recorta con elipsis, **Buscar** no se corta, `<` y `>` están juntos y **Copiar** sigue visible con un mensaje largo de atajo ocupado. La flecha **▾** de *Origen* no debe aparecer con fondo azul.
 35. **Tema Suave**: selecciona *Suave (intermedio)*, comprueba el cambio en caliente y que el log registra `theme applied mode=Soft variant=Soft`; reinicia y verifica que persiste.
 
 ## Límites conocidos
