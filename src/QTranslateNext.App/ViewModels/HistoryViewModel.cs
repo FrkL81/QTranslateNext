@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using QTranslateNext.App.Services;
 using QTranslateNext.Core.Abstractions;
 using QTranslateNext.Core.Models;
 
@@ -20,16 +21,22 @@ public partial class HistoryViewModel : ObservableObject
     private readonly IHistoryRepository _history;
     private readonly ITranslationCache _cache;
 
-    public HistoryViewModel(IHistoryRepository history, ITranslationCache cache)
+    public HistoryViewModel(
+        IHistoryRepository history,
+        ITranslationCache cache,
+        ISettingsService settings)
     {
         _history = history;
         _cache = cache;
+        RefreshLanguageOptions(settings.Current.Languages);
+
+        settings.Changed += (_, updated) => UiThread.Post(
+            () => RefreshLanguageOptions(updated.Languages));
     }
 
     public ObservableCollection<HistoryEntryViewModel> Items { get; } = [];
 
-    public IReadOnlyList<string> LanguageOptions { get; } =
-        ["", "es", "en", "pt-BR", "fr", "de", "it", "zh-Hans"];
+    public ObservableCollection<string> LanguageOptions { get; } = [];
 
     [ObservableProperty] private string searchText = string.Empty;
     [ObservableProperty] private string? languageFilter;
@@ -142,4 +149,32 @@ public partial class HistoryViewModel : ObservableObject
         }
     }
 
+    /// <summary>El filtro se mantiene aunque la lista configurada cambie de referencia.</summary>
+    private void RefreshLanguageOptions(LanguageSettings languages)
+    {
+        var previous = LanguageFilter;
+
+        var options = new List<string> { string.Empty };
+        foreach (var language in languages.GetAvailableLanguages())
+        {
+            if (!options.Any(existing => string.Equals(existing, language, StringComparison.OrdinalIgnoreCase)))
+            {
+                options.Add(language);
+            }
+        }
+
+        if (!string.IsNullOrWhiteSpace(previous) &&
+            !options.Any(existing => string.Equals(existing, previous, StringComparison.OrdinalIgnoreCase)))
+        {
+            options.Add(previous);
+        }
+
+        LanguageOptions.Clear();
+        foreach (var option in options)
+        {
+            LanguageOptions.Add(option);
+        }
+
+        LanguageFilter = previous ?? string.Empty;
+    }
 }

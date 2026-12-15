@@ -55,6 +55,20 @@ public class ServicesTests
     }
 
     [Fact]
+    public void LanguageResolver_NullOrEmptySourceIsTreatedAsAuto()
+    {
+        var resolver = new LanguageResolver(new FakeLanguageDetector("es"), new FakeSettingsService());
+
+        var fromNull = resolver.Resolve("Hola", null!, null);
+        var fromEmpty = resolver.Resolve("Hola", "   ", string.Empty);
+
+        Assert.Equal("es", fromNull.Source);
+        Assert.Equal("en", fromNull.Target);
+        Assert.Equal("es", fromEmpty.Source);
+        Assert.Equal("en", fromEmpty.Target);
+    }
+
+    [Fact]
     public void LinguaDetector_UsesConfiguredLanguagesBeyondDefaultSix()
     {
         var detector = new LinguaLanguageDetector(["pt-BR", "de", "ja", "ru"]);

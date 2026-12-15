@@ -150,13 +150,100 @@ public class MainWindowViewModelTests
         Assert.Equal(["es", "en", "pt-BR", "zh-Hans"], languages);
     }
 
+    [Fact]
+    public void LanguageSettings_ValueEqualityIgnoresInstanceAndCase()
+    {
+        var first = new LanguageSettings("es", "en", ["es", "en", "pt-BR"]);
+        var second = new LanguageSettings("ES", "EN", ["ES", "EN", "PT-BR"]);
+
+        Assert.Equal(first, second);
+        Assert.Equal(first.GetHashCode(), second.GetHashCode());
+        Assert.NotEqual(first, new LanguageSettings("es", "fr", ["es", "fr", "pt-BR"]));
+    }
+
+    [Fact]
+    public async Task SettingsChanged_NeverLeavesLanguageSelectorsNull()
+    {
+        var settings = new FakeSettingsService();
+        var viewModel = CreateViewModel(settings, new ResolvingOrchestrator(
+            new LanguageResolver(new FakeLanguageDetector("en"), settings)));
+        viewModel.SourceLanguage = "en";
+        viewModel.TargetLanguage = "fr";
+
+        // Misma configuración en otra instancia: no debe refrescar nada.
+        await settings.SaveAsync(settings.Current with
+        {
+            Languages = new LanguageSettings("es", "en", Defaults.DefaultLanguages)
+        });
+        Assert.Equal("en", viewModel.SourceLanguage);
+        Assert.Equal("fr", viewModel.TargetLanguage);
+
+        // Configuración distinta: el Clear() del binding no puede dejar null.
+        await settings.SaveAsync(settings.Current with
+        {
+            Languages = new LanguageSettings("de", "ja", ["de", "ja"])
+        });
+        Assert.Equal("en", viewModel.SourceLanguage);
+        Assert.Equal("fr", viewModel.TargetLanguage);
+        Assert.Contains("de", viewModel.LanguageOptions);
+        Assert.Contains("ja", viewModel.LanguageOptions);
+        Assert.Contains("en", viewModel.LanguageOptions);
+        Assert.Contains("fr", viewModel.LanguageOptions);
+    }
+
+    [Fact]
+    public async Task ExternalCaptureResetsToAuto_ButManualTranslationKeepsLanguages()
+    {
+        var settings = new FakeSettingsService();
+        var orchestrator = new ResolvingOrchestrator(new LanguageResolver(
+            new FakeLanguageDetector("en"), settings));
+        var viewModel = CreateViewModel(settings, orchestrator);
+        viewModel.SourceLanguage = "en";
+        viewModel.TargetLanguage = "fr";
+        viewModel.SourceText = "Hello";
+
+        await viewModel.TranslateCommand.ExecuteAsync(null);
+
+        Assert.Equal("en", orchestrator.LastRequest!.SourceLanguage);
+        Assert.Equal("fr", orchestrator.LastRequest.TargetLanguage);
+        Assert.Equal("en", viewModel.SourceLanguage);
+        Assert.Equal("fr", viewModel.TargetLanguage);
+
+        await viewModel.SetSourceAndTranslate("Hola");
+
+        Assert.Equal("auto", viewModel.SourceLanguage);
+        Assert.Equal("auto", viewModel.TargetLanguage);
+        Assert.Equal("auto", orchestrator.LastRequest!.SourceLanguage);
+        Assert.Null(orchestrator.LastRequest.TargetLanguage);
+    }
+
+    [Fact]
+    public async Task HistoryViewModel_UsesConfiguredLanguagesAndPreservesFilter()
+    {
+        var settings = new FakeSettingsService();
+        var history = new HistoryViewModel(new InMemoryHistory(), new InMemoryCache(), settings);
+
+        Assert.Contains("pt-BR", history.LanguageOptions);
+        history.LanguageFilter = "ja";
+
+        await settings.SaveAsync(settings.Current with
+        {
+            Languages = new LanguageSettings("fr", "ja", ["fr", "ja", "de"])
+        });
+
+        Assert.Contains("de", history.LanguageOptions);
+        Assert.Contains("ja", history.LanguageOptions);
+        Assert.DoesNotContain("pt-BR", history.LanguageOptions);
+        Assert.Equal("ja", history.LanguageFilter);
+    }
+
     private static MainWindowViewModel CreateViewModel(
         FakeSettingsService settings,
         ITranslationOrchestrator orchestrator,
         ILanguageDetector? detector = null,
         IAppLogger? logger = null)
     {
-        var history = new HistoryViewModel(new InMemoryHistory(), new InMemoryCache());
+        var history = new HistoryViewModel(new InMemoryHistory(), new InMemoryCache(), settings);
         return new MainWindowViewModel(
             orchestrator,
             settings,

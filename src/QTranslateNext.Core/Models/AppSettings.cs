@@ -1,6 +1,40 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
+
 namespace QTranslateNext.Core.Models;
 
-public enum ThemeMode { Dark, Light, System }
+/// <summary>
+/// Soft se añade al final para preservar el valor numérico de System (=2) en
+/// settings.json escritos por versiones anteriores. El convertidor admite además
+/// nombres ("dark", "light", "soft", "system") sin distinción de mayúsculas.
+/// </summary>
+[JsonConverter(typeof(ThemeModeJsonConverter))]
+public enum ThemeMode
+{
+    Dark = 0,
+    Light = 1,
+    System = 2,
+    Soft = 3
+}
+
+public sealed class ThemeModeJsonConverter : JsonConverter<ThemeMode>
+{
+    public override ThemeMode Read(
+        ref Utf8JsonReader reader,
+        Type typeToConvert,
+        JsonSerializerOptions options)
+        => reader.TokenType switch
+        {
+            JsonTokenType.Number when reader.TryGetInt32(out var value) && Enum.IsDefined((ThemeMode)value)
+                => (ThemeMode)value,
+            JsonTokenType.String when Enum.TryParse<ThemeMode>(reader.GetString(), true, out var parsed)
+                => parsed,
+            _ => ThemeMode.Dark
+        };
+
+    public override void Write(Utf8JsonWriter writer, ThemeMode value, JsonSerializerOptions options)
+        => writer.WriteNumberValue((int)value);
+}
 
 public enum WindowPlacement { NearCursor, LastPosition, Center }
 
@@ -39,6 +73,48 @@ public record LanguageSettings(
         }
 
         return result.Count > 0 ? result : [.. Defaults.DefaultLanguages];
+    }
+
+    /// <summary>
+    /// Igualdad por valor: dos configuraciones equivalentes no deben provocar un
+    /// refresco de los combos por el simple hecho de ser instancias distintas.
+    /// </summary>
+    public virtual bool Equals(LanguageSettings? other)
+    {
+        if (other is null)
+        {
+            return false;
+        }
+
+        if (ReferenceEquals(this, other))
+        {
+            return true;
+        }
+
+        if (!string.Equals(Primary, other.Primary, StringComparison.OrdinalIgnoreCase) ||
+            !string.Equals(Secondary, other.Secondary, StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
+        var mine = GetAvailableLanguages();
+        var theirs = other.GetAvailableLanguages();
+        return mine.Count == theirs.Count &&
+            mine.Zip(theirs).All(pair =>
+                string.Equals(pair.First, pair.Second, StringComparison.OrdinalIgnoreCase));
+    }
+
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(Primary, StringComparer.OrdinalIgnoreCase);
+        hash.Add(Secondary, StringComparer.OrdinalIgnoreCase);
+        foreach (var language in GetAvailableLanguages())
+        {
+            hash.Add(language, StringComparer.OrdinalIgnoreCase);
+        }
+
+        return hash.ToHashCode();
     }
 
     /// <summary>Interpreta una lista separada por comas, espacios o saltos de línea.</summary>

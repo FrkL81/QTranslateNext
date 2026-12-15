@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using QTranslateNext.App.Services;
 using QTranslateNext.Core.Abstractions;
 using QTranslateNext.Core.Models;
 using QTranslateNext.Infrastructure.Diagnostics;
@@ -50,10 +51,10 @@ public partial class MainWindowViewModel : ObservableObject
         RefreshLanguageOptions(_lastLanguages);
         RefreshProviderIndicator();
 
-        settings.Changed += (_, updated) =>
+        settings.Changed += (_, updated) => UiThread.Post(() =>
         {
             // Guardar la geometría también dispara Changed: solo reaccionamos a bloques cambiados.
-            if (updated.Languages != _lastLanguages)
+            if (!Equals(updated.Languages, _lastLanguages))
             {
                 _lastLanguages = updated.Languages;
                 RefreshLanguageOptions(updated.Languages);
@@ -65,12 +66,12 @@ public partial class MainWindowViewModel : ObservableObject
                 SelectedProfile = updated.CurrentProfile;
             }
 
-            if (updated.Provider != _lastProvider)
+            if (!Equals(updated.Provider, _lastProvider))
             {
                 _lastProvider = updated.Provider;
                 RefreshProviderIndicator();
             }
-        };
+        });
     }
 
     [ObservableProperty] private string sourceText = string.Empty;
@@ -152,6 +153,10 @@ public partial class MainWindowViewModel : ObservableObject
         {
             return;
         }
+
+        // Un ComboBox puede dejar la selección a null al refrescar sus ítems.
+        SourceLanguage = NormalizeLanguage(SourceLanguage);
+        TargetLanguage = NormalizeLanguage(TargetLanguage);
 
         var token = cancellation.Token;
 
@@ -310,10 +315,15 @@ public partial class MainWindowViewModel : ObservableObject
     [RelayCommand]
     private void Retry() => _ = StartTranslationAsync(SourceText);
 
-    /// <summary>La captura por atajo sustituye el origen y traduce (spec §5.2).</summary>
+    /// <summary>
+    /// Disparo global (Ctrl+Alt+Q, doble copia o portapapeles): cada captura vuelve
+    /// a autodetectar en ambos sentidos aunque antes hubiera un par manual visible.
+    /// </summary>
     public Task SetSourceAndTranslate(string text)
     {
         SourceText = text;
+        SourceLanguage = "auto";
+        TargetLanguage = "auto";
         return StartTranslationAsync(text);
     }
 
@@ -332,11 +342,19 @@ public partial class MainWindowViewModel : ObservableObject
         StatusText = $"Desde historial ({ResolvedLanguagePair})";
     }
 
-    private static bool IsAuto(string language)
+    private static bool IsAuto(string? language)
         => string.Equals(language, "auto", StringComparison.OrdinalIgnoreCase);
+
+    private static string NormalizeLanguage(string? language)
+        => string.IsNullOrWhiteSpace(language) ? "auto" : language.Trim();
 
     private void RefreshLanguageOptions(LanguageSettings languages)
     {
+        // El Clear() dispara el binding bidireccional de SelectedItem; capturamos
+        // la selección y la restauramos después para que nunca quede a null.
+        var previousSource = NormalizeLanguage(SourceLanguage);
+        var previousTarget = NormalizeLanguage(TargetLanguage);
+
         var values = new List<string> { "auto" };
         foreach (var language in languages.GetAvailableLanguages())
         {
@@ -346,7 +364,7 @@ public partial class MainWindowViewModel : ObservableObject
             }
         }
 
-        foreach (var selected in new[] { SourceLanguage, TargetLanguage })
+        foreach (var selected in new[] { previousSource, previousTarget })
         {
             if (!IsAuto(selected) &&
                 !values.Any(existing => string.Equals(existing, selected, StringComparison.OrdinalIgnoreCase)))
@@ -360,6 +378,21 @@ public partial class MainWindowViewModel : ObservableObject
         {
             LanguageOptions.Add(value);
         }
+
+        SourceLanguage = RestoreSelection(previousSource, values);
+        TargetLanguage = RestoreSelection(previousTarget, values);
+    }
+
+    private static string RestoreSelection(string candidate, IReadOnlyList<string> values)
+    {
+        if (string.IsNullOrWhiteSpace(candidate))
+        {
+            return "auto";
+        }
+
+        return values.Any(value => string.Equals(value, candidate, StringComparison.OrdinalIgnoreCase))
+            ? candidate
+            : "auto";
     }
 
     private void RefreshProviderIndicator()

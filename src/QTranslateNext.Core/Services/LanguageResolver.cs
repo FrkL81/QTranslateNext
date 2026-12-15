@@ -21,9 +21,13 @@ public sealed class LanguageResolver : ILanguageResolver
     public LanguagePair Resolve(string text, string source, string? target)
     {
         double confidence = 1.0;
-        var resolvedSource = source;
 
-        if (string.Equals(source, "auto", StringComparison.OrdinalIgnoreCase))
+        // Un binding de ComboBox puede escribir null durante un refresco: se trata
+        // como "auto" en lugar de propagar el valor al detector.
+        var requestedSource = string.IsNullOrWhiteSpace(source) ? "auto" : source.Trim();
+        var resolvedSource = requestedSource;
+
+        if (IsAuto(requestedSource))
         {
             var detection = _detector.Detect(text);
             resolvedSource = detection.Language;
@@ -31,9 +35,13 @@ public sealed class LanguageResolver : ILanguageResolver
         }
 
         // contracts §7: el destino nunca puede ser "auto".
-        if (string.Equals(target, "auto", StringComparison.OrdinalIgnoreCase))
+        if (string.IsNullOrWhiteSpace(target) || IsAuto(target))
         {
             target = null;
+        }
+        else
+        {
+            target = target.Trim();
         }
 
         var languages = _settings.Current.Languages;
@@ -43,11 +51,20 @@ public sealed class LanguageResolver : ILanguageResolver
         return new LanguagePair(resolvedSource, resolvedTarget, confidence);
     }
 
+    private static bool IsAuto(string? value)
+        => string.Equals(value, "auto", StringComparison.OrdinalIgnoreCase);
+
     /// <summary>
     /// Compara códigos BCP 47 por subtag principal (es-ES equivale a es).
+    /// Nunca lanza si el binding dejó alguno de los dos valores a null.
     /// </summary>
-    private static bool IsLanguage(string detected, string configured)
+    private static bool IsLanguage(string? detected, string? configured)
     {
+        if (string.IsNullOrWhiteSpace(detected) || string.IsNullOrWhiteSpace(configured))
+        {
+            return false;
+        }
+
         if (string.Equals(detected, configured, StringComparison.OrdinalIgnoreCase))
         {
             return true;
