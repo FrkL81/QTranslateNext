@@ -61,7 +61,8 @@ internal static class DependencyInjection
         services.AddSingleton<ITerminologyService, TerminologyService>();
         services.AddSingleton<IProfileRepository, JsonProfileRepository>();
         services.AddSingleton<IPromptRepository, EmbeddedPromptRepository>();
-        services.AddSingleton<ILanguageDetector, LinguaLanguageDetector>();
+        services.AddSingleton<ILanguageDetector>(sp =>
+            new LinguaLanguageDetector(sp.GetRequiredService<ISettingsService>()));
         services.AddSingleton<ILanguageResolver, LanguageResolver>();
         services.AddSingleton<IPromptBuilder, PromptBuilder>();
 

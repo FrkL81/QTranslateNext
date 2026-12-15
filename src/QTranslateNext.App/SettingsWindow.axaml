@@ -54,14 +54,22 @@
       </TabItem>
 
       <TabItem Header="Idiomas y perfil">
-        <StackPanel Spacing="8" Margin="6">
-          <TextBlock Text="Idioma principal" />
-          <ComboBox ItemsSource="{Binding LanguageOptions}" SelectedItem="{Binding PrimaryLanguage}" />
-          <TextBlock Text="Idioma secundario" />
-          <ComboBox ItemsSource="{Binding LanguageOptions}" SelectedItem="{Binding SecondaryLanguage}" />
-          <TextBlock Text="Perfil actual" />
-          <ComboBox ItemsSource="{Binding Profiles}" SelectedItem="{Binding CurrentProfile}" />
-        </StackPanel>
+        <ScrollViewer>
+          <StackPanel Spacing="8" Margin="6">
+            <TextBlock Text="Idiomas disponibles (códigos BCP 47 separados por comas)" />
+            <TextBox Text="{Binding AvailableLanguageCodes}" AcceptsReturn="True" Height="72"
+                     Watermark="es, en, pt-BR, fr, de, it, zh-Hans" />
+            <TextBlock Text="{Binding LanguageValidationMessage}" FontSize="11"
+                       Foreground="{DynamicResource SystemControlErrorTextForegroundBrush}"
+                       TextWrapping="Wrap" IsVisible="{Binding LanguageValidationMessage.Length}" />
+            <TextBlock Text="Idioma principal" />
+            <ComboBox ItemsSource="{Binding LanguageOptions}" SelectedItem="{Binding PrimaryLanguage}" />
+            <TextBlock Text="Idioma secundario" />
+            <ComboBox ItemsSource="{Binding LanguageOptions}" SelectedItem="{Binding SecondaryLanguage}" />
+            <TextBlock Text="Perfil actual" />
+            <ComboBox ItemsSource="{Binding Profiles}" SelectedItem="{Binding CurrentProfile}" />
+          </StackPanel>
+        </ScrollViewer>
       </TabItem>
 
       <TabItem Header="Apariencia">

@@ -42,6 +42,8 @@ public partial class SettingsViewModel : ObservableObject
         ApiKey = _originalApiKey ?? string.Empty;
         PrimaryLanguage = current.Languages.Primary;
         SecondaryLanguage = current.Languages.Secondary;
+        AvailableLanguageCodes = string.Join(", ", current.Languages.GetAvailableLanguages());
+        RefreshLanguageOptions(AvailableLanguageCodes);
         CurrentProfile = current.CurrentProfile;
         Theme = current.Ui.Theme;
         CloseToTray = current.Ui.CloseToTray;
@@ -70,6 +72,7 @@ public partial class SettingsViewModel : ObservableObject
     [ObservableProperty] private string apiKey = string.Empty;
     [ObservableProperty] private string primaryLanguage = "es";
     [ObservableProperty] private string secondaryLanguage = "en";
+    [ObservableProperty] private string availableLanguageCodes = string.Empty;
     [ObservableProperty] private string currentProfile = "Standard";
     [ObservableProperty] private ThemeMode theme;
     [ObservableProperty] private bool closeToTray;
@@ -93,9 +96,9 @@ public partial class SettingsViewModel : ObservableObject
     [ObservableProperty] private int chunkFallbackChars;
     [ObservableProperty] private string connectionMessage = string.Empty;
     [ObservableProperty] private bool isTestingConnection;
+    [ObservableProperty] private string languageValidationMessage = string.Empty;
 
-    public IReadOnlyList<string> LanguageOptions { get; } =
-        ["es", "en", "pt-BR", "fr", "de", "it", "zh-Hans"];
+    public ObservableCollection<string> LanguageOptions { get; } = [];
 
     public IReadOnlyList<string> Profiles { get; } =
         ["Standard", "Technical", "Programming", "Academic", "Informal"];
@@ -122,7 +125,15 @@ public partial class SettingsViewModel : ObservableObject
         var current = _settings.Current;
         var updated = current with
         {
-            Languages = new LanguageSettings(PrimaryLanguage, SecondaryLanguage),
+            Languages = new LanguageSettings(
+                PrimaryLanguage,
+                SecondaryLanguage,
+                LanguageSettings.Normalize(
+                [
+                    .. LanguageSettings.Parse(AvailableLanguageCodes),
+                    PrimaryLanguage,
+                    SecondaryLanguage
+                ])),
             Provider = new ProviderSettings(
                 current.Provider.Name, Model, string.IsNullOrWhiteSpace(Endpoint) ? null : Endpoint.Trim()),
             Hotkeys = new HotkeySettings(
@@ -255,6 +266,44 @@ public partial class SettingsViewModel : ObservableObject
         finally
         {
             IsTestingConnection = false;
+        }
+    }
+
+    partial void OnAvailableLanguageCodesChanged(string value) => RefreshLanguageOptions(value);
+
+    partial void OnPrimaryLanguageChanged(string value) => EnsureLanguageOption(value);
+
+    partial void OnSecondaryLanguageChanged(string value) => EnsureLanguageOption(value);
+
+    private void RefreshLanguageOptions(string value)
+    {
+        var options = LanguageSettings.Parse(value)
+            .Concat([PrimaryLanguage, SecondaryLanguage])
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToArray();
+
+        LanguageOptions.Clear();
+        foreach (var option in options)
+        {
+            LanguageOptions.Add(option);
+        }
+
+        var invalid = value.Split(
+                [',', ';', '\r', '\n', '\t'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Where(part => !LanguageSettings.IsValidCode(part))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToArray();
+        LanguageValidationMessage = invalid.Length == 0
+            ? string.Empty
+            : "Códigos ignorados por no ser BCP 47 válidos: " + string.Join(", ", invalid);
+    }
+
+    private void EnsureLanguageOption(string value)
+    {
+        if (!string.IsNullOrWhiteSpace(value) &&
+            !LanguageOptions.Any(existing => string.Equals(existing, value, StringComparison.OrdinalIgnoreCase)))
+        {
+            LanguageOptions.Add(value);
         }
     }
 

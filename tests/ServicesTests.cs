@@ -1,5 +1,6 @@
 using QTranslateNext.Core.Models;
 using QTranslateNext.Core.Services;
+using QTranslateNext.Infrastructure.Language;
 using QTranslateNext.Tests.Fakes;
 
 namespace QTranslateNext.Tests;
@@ -50,6 +51,22 @@ public class ServicesTests
         var pair = resolver.Resolve("Hola", "auto", "auto");
 
         Assert.Equal("en", pair.Target);
+    }
+
+    [Fact]
+    public void LinguaDetector_UsesConfiguredLanguagesBeyondDefaultSix()
+    {
+        var detector = new LinguaLanguageDetector(["pt-BR", "de", "ja", "ru"]);
+
+        var german = detector.Detect(
+            "Der Hund läuft schnell durch den Park und liest eine alte Zeitung.");
+        var russian = detector.Detect(
+            "Это предложение написано на русском языке и содержит несколько слов.");
+
+        Assert.Equal("de", german.Language);
+        Assert.Equal("ru", russian.Language);
+        Assert.True(german.Confidence > 0);
+        Assert.True(russian.Confidence > 0);
     }
 
     [Fact]

@@ -1,7 +1,10 @@
+using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using QTranslateNext.Core.Abstractions;
 using QTranslateNext.Core.Models;
+using QTranslateNext.Infrastructure.Diagnostics;
+using QTranslateNext.Infrastructure.Language;
 
 namespace QTranslateNext.App.ViewModels;
 
@@ -11,28 +14,36 @@ public partial class MainWindowViewModel : ObservableObject
     private readonly ITranslationOrchestrator _orchestrator;
     private readonly ISettingsService _settings;
     private readonly IClipboardService _clipboard;
+    private readonly ILanguageDetector _detector;
+    private readonly IAppLogger _logger;
     private CancellationTokenSource? _cancellation;
 
     public MainWindowViewModel(
         ITranslationOrchestrator orchestrator,
         ISettingsService settings,
         IClipboardService clipboard,
-        HistoryViewModel history)
+        HistoryViewModel history,
+        ILanguageDetector? detector = null,
+        IAppLogger? logger = null)
     {
         _orchestrator = orchestrator;
         _settings = settings;
         _clipboard = clipboard;
+        _detector = detector ?? new LinguaLanguageDetector(settings);
+        _logger = logger ?? AppLog.Current;
         History = history;
         history.EntrySelected += (_, result) => ShowHistoryResult(result);
 
+        // auto → auto permite al resolvedor elegir destino según el idioma detectado.
         SourceLanguage = "auto";
-        TargetLanguage = settings.Current.Languages.Secondary;
+        TargetLanguage = "auto";
         SelectedProfile = settings.Current.CurrentProfile;
+        RefreshLanguageOptions(settings.Current.Languages);
         RefreshProviderIndicator();
-        settings.Changed += (_, _) =>
+        settings.Changed += (_, updated) =>
         {
-            TargetLanguage = settings.Current.Languages.Secondary;
-            SelectedProfile = settings.Current.CurrentProfile;
+            RefreshLanguageOptions(updated.Languages);
+            SelectedProfile = updated.CurrentProfile;
             RefreshProviderIndicator();
         };
     }
@@ -51,11 +62,11 @@ public partial class MainWindowViewModel : ObservableObject
     [ObservableProperty] private bool isSourceVisible = true;
     [ObservableProperty] private bool isCompact;
     [ObservableProperty] private bool isHistoryVisible;
+    [ObservableProperty] private string resolvedLanguagePair = string.Empty;
 
     public HistoryViewModel History { get; }
 
-    public IReadOnlyList<string> LanguageOptions { get; } =
-        ["auto", "es", "en", "pt-BR", "fr", "de", "it", "zh-Hans"];
+    public ObservableCollection<string> LanguageOptions { get; } = [];
 
     public IReadOnlyList<string> Profiles { get; } =
         ["Standard", "Technical", "Programming", "Academic", "Informal"];
@@ -79,6 +90,16 @@ public partial class MainWindowViewModel : ObservableObject
         TranslatedText = string.Empty;
         IsFromCache = false;
         StatusText = "Traduciendo…";
+        ResolvedLanguagePair = string.Empty;
+
+        double detectionConfidence = 1.0;
+        if (IsAuto(SourceLanguage))
+        {
+            detectionConfidence = _detector.Detect(SourceText).Confidence;
+            _logger.Info(
+                $"language detection requested confidence={detectionConfidence:0.000} " +
+                $"textLength={SourceText.Length}");
+        }
 
         _cancellation?.Dispose();
         _cancellation = new CancellationTokenSource();
@@ -86,15 +107,24 @@ public partial class MainWindowViewModel : ObservableObject
 
         try
         {
+            // contracts §7: "auto" en destino se envía como null para aplicar Primary/Secondary.
             var request = new TranslationRequest(
-                SourceText, SourceLanguage, TargetLanguage, SelectedProfile);
+                SourceText,
+                SourceLanguage,
+                IsAuto(TargetLanguage) ? null : TargetLanguage,
+                SelectedProfile);
 
             var result = await _orchestrator.TranslateAsync(request, progress, _cancellation.Token);
 
             progress.Flush(result.TranslatedText);
             TranslatedText = result.TranslatedText;
             IsFromCache = result.FromCache;
-            StatusText = result.FromCache ? "Desde caché" : "Completado";
+            ResolvedLanguagePair = $"{result.SourceLanguage} → {result.TargetLanguage}";
+            StatusText = $"{(result.FromCache ? "Desde caché" : "Completado")} ({ResolvedLanguagePair})";
+            _logger.Info(
+                $"translation resolved source={result.SourceLanguage} target={result.TargetLanguage} " +
+                $"confidence={detectionConfidence:0.000} cached={result.FromCache} " +
+                $"textLength={SourceText.Length} resultLength={result.TranslatedText.Length}");
             RefreshProviderIndicator();
             if (IsHistoryVisible)
             {
@@ -149,7 +179,12 @@ public partial class MainWindowViewModel : ObservableObject
     [RelayCommand]
     private void SwapLanguages()
     {
-        (SourceLanguage, TargetLanguage) = (TargetLanguage, SourceLanguage == "auto" ? "es" : SourceLanguage);
+        var languages = _settings.Current.Languages;
+
+        // Sin códigos fijos: "auto" se permuta usando la configuración del usuario.
+        var newSource = IsAuto(TargetLanguage) ? languages.Secondary : TargetLanguage;
+        var newTarget = IsAuto(SourceLanguage) ? languages.Primary : SourceLanguage;
+        (SourceLanguage, TargetLanguage) = (newSource, newTarget);
     }
 
     [RelayCommand]
@@ -189,7 +224,38 @@ public partial class MainWindowViewModel : ObservableObject
         IsFromCache = true;
         HasError = false;
         ErrorMessage = string.Empty;
-        StatusText = "Desde historial";
+        ResolvedLanguagePair = $"{result.SourceLanguage} → {result.TargetLanguage}";
+        StatusText = $"Desde historial ({ResolvedLanguagePair})";
+    }
+
+    private static bool IsAuto(string language)
+        => string.Equals(language, "auto", StringComparison.OrdinalIgnoreCase);
+
+    private void RefreshLanguageOptions(LanguageSettings languages)
+    {
+        var values = new List<string> { "auto" };
+        foreach (var language in languages.GetAvailableLanguages())
+        {
+            if (!values.Any(existing => string.Equals(existing, language, StringComparison.OrdinalIgnoreCase)))
+            {
+                values.Add(language);
+            }
+        }
+
+        foreach (var selected in new[] { SourceLanguage, TargetLanguage })
+        {
+            if (!IsAuto(selected) &&
+                !values.Any(existing => string.Equals(existing, selected, StringComparison.OrdinalIgnoreCase)))
+            {
+                values.Add(selected);
+            }
+        }
+
+        LanguageOptions.Clear();
+        foreach (var value in values)
+        {
+            LanguageOptions.Add(value);
+        }
     }
 
     private void RefreshProviderIndicator()

@@ -12,8 +12,11 @@ public static class Defaults
     public const int WindowWidth = 480;
     public const int WindowHeight = 320;
 
+    public static readonly IReadOnlyList<string> DefaultLanguages =
+        ["es", "en", "pt-BR", "fr", "de", "it", "zh-Hans"];
+
     public static AppSettings CreateAppSettings() => new(
-        new LanguageSettings("es", "en"),
+        new LanguageSettings("es", "en", DefaultLanguages),
         new ProviderSettings(ProviderName, string.Empty, null),
         new HotkeySettings("Ctrl+Alt+Q", "Ctrl+Alt+Space", true, 500, true, false),
         new UiSettings(

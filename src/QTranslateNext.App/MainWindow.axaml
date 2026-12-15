@@ -23,6 +23,9 @@
                 ToolTip.Tip="Intercambiar idiomas" />
         <ComboBox Width="70" ItemsSource="{Binding LanguageOptions}" SelectedItem="{Binding TargetLanguage}"
                   ToolTip.Tip="Idioma de destino" />
+        <TextBlock Text="{Binding ResolvedLanguagePair}" FontSize="11" MaxWidth="76"
+                   TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
+                   ToolTip.Tip="Par de idiomas resuelto" />
         <ComboBox Width="104" ItemsSource="{Binding Profiles}" SelectedItem="{Binding SelectedProfile}"
                   ToolTip.Tip="Perfil de traducción" />
         <TextBlock Text="{Binding ProviderIndicator}" FontSize="11" MaxWidth="116"
