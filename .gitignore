@@ -58,6 +58,9 @@ appsettings.Local.json
 .nuget/
 packages/
 
+# Volcados temporales de estructura del proyecto
+QTranslateNext_*.txt
+
 # Sistema operativo
 Thumbs.db
 Desktop.ini
