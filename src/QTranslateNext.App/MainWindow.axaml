@@ -2,7 +2,8 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         x:Class="QTranslateNext.App.MainWindow"
         x:Name="RootWindow"
-        Width="480" Height="320" MinWidth="360" MinHeight="220"
+        Width="540" Height="360" MinWidth="400" MinHeight="260"
+        Background="{DynamicResource WindowSurfaceBrush}"
         Title="QTranslateNext">
 
   <Window.KeyBindings>
@@ -13,94 +14,133 @@
 
   <DockPanel>
 
-    <Border DockPanel.Dock="Top" Padding="8,6"
-            BorderBrush="{DynamicResource SystemControlForegroundBaseLowBrush}"
-            BorderThickness="0,0,0,1">
-      <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-        <ComboBox Width="62" ItemsSource="{Binding LanguageOptions}" SelectedItem="{Binding SourceLanguage}"
+    <Border DockPanel.Dock="Top" Padding="10,8"
+            Background="{DynamicResource WindowSurfaceBrush}"
+            BorderBrush="{DynamicResource SubtleBorderBrush}" BorderThickness="0,0,0,1">
+      <Grid ColumnDefinitions="Auto,Auto,Auto,Auto,Auto,*,Auto,Auto"
+            VerticalAlignment="Center">
+        <ComboBox Grid.Column="0" MinWidth="82" ItemsSource="{Binding LanguageOptions}"
+                  SelectedItem="{Binding SourceLanguage}"
                   ToolTip.Tip="Idioma de origen" />
-        <Button Content="⇄" Width="30" Command="{Binding SwapLanguagesCommand}"
+        <Button Grid.Column="1" Content="⇄" Width="28" Margin="4,0"
+                Command="{Binding SwapLanguagesCommand}"
                 ToolTip.Tip="Intercambiar idiomas" />
-        <ComboBox Width="70" ItemsSource="{Binding LanguageOptions}" SelectedItem="{Binding TargetLanguage}"
+        <ComboBox Grid.Column="2" MinWidth="82" ItemsSource="{Binding LanguageOptions}"
+                  SelectedItem="{Binding TargetLanguage}"
                   ToolTip.Tip="Idioma de destino" />
-        <TextBlock Text="{Binding ResolvedLanguagePair}" FontSize="11" MaxWidth="76"
-                   TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
-                   ToolTip.Tip="Par de idiomas resuelto" />
-        <ComboBox Width="104" ItemsSource="{Binding Profiles}" SelectedItem="{Binding SelectedProfile}"
+        <Border Grid.Column="3" MaxWidth="74" Margin="0,0,4,0" Padding="4,2"
+                CornerRadius="4" Background="{DynamicResource BadgeSurfaceBrush}"
+                IsVisible="{Binding HasResolvedLanguagePair}">
+          <TextBlock Text="{Binding ResolvedLanguagePair}" FontSize="10"
+                     TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
+                     Foreground="{DynamicResource MutedTextBrush}"
+                     ToolTip.Tip="{Binding ResolvedLanguagePair}" />
+        </Border>
+        <ComboBox Grid.Column="4" Width="88" ItemsSource="{Binding Profiles}"
+                  SelectedItem="{Binding SelectedProfile}"
                   ToolTip.Tip="Perfil de traducción" />
-        <TextBlock Text="{Binding ProviderIndicator}" FontSize="11" MaxWidth="116"
-                   TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-        <ToggleButton Content="Fijar" IsChecked="{Binding IsPinned}" FontSize="11" Padding="6,3" />
-        <Button Content="Ajustes" Command="{Binding OpenSettingsCommand}" FontSize="11" Padding="6,3" />
-      </StackPanel>
+        <TextBlock Grid.Column="5" Text="{Binding ProviderIndicator}" FontSize="11"
+                   TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
+                   Foreground="{DynamicResource MutedTextBrush}"
+                   ToolTip.Tip="{Binding ProviderIndicator}" />
+        <ToggleButton Grid.Column="6" Content="Fijar" Classes="quiet" Margin="4,0"
+                      IsChecked="{Binding IsPinned}" ToolTip.Tip="Mantener siempre encima" />
+        <Button Grid.Column="7" Content="Ajustes" FontSize="11" Padding="8,4"
+                Command="{Binding OpenSettingsCommand}" />
+      </Grid>
     </Border>
 
-    <Border DockPanel.Dock="Top" Padding="8,4" IsVisible="{Binding HasError}">
+    <Border DockPanel.Dock="Top" Padding="10,6" Margin="10,6,10,0"
+            Background="{DynamicResource CardSurfaceBrush}"
+            BorderBrush="{DynamicResource SubtleBorderBrush}" BorderThickness="1"
+            CornerRadius="6" IsVisible="{Binding HasError}">
       <TextBlock Text="{Binding ErrorMessage}"
                  Foreground="{DynamicResource SystemControlErrorTextForegroundBrush}"
                  TextWrapping="Wrap" FontSize="12" />
     </Border>
 
-    <Border DockPanel.Dock="Bottom" Padding="8,6"
-            BorderBrush="{DynamicResource SystemControlForegroundBaseLowBrush}"
-            BorderThickness="0,1,0,0">
-      <DockPanel>
-        <TextBlock Text="{Binding StatusText}" DockPanel.Dock="Left" VerticalAlignment="Center"
-                   FontSize="12" Margin="0,0,8,0" />
-        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="6">
-          <Button Content="Traducir" Command="{Binding TranslateCommand}" Padding="8,3" FontSize="11"
+    <Border DockPanel.Dock="Bottom" Padding="10,8"
+            Background="{DynamicResource WindowSurfaceBrush}"
+            BorderBrush="{DynamicResource SubtleBorderBrush}" BorderThickness="0,1,0,0">
+      <Grid ColumnDefinitions="*,Auto">
+        <TextBlock Grid.Column="0" Text="{Binding StatusText}" FontSize="12"
+                   TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
+                   Foreground="{DynamicResource MutedTextBrush}"
+                   ToolTip.Tip="{Binding StatusText}" Margin="0,0,10,0" />
+        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6">
+          <Button Content="Traducir" Classes="accent" Command="{Binding TranslateCommand}"
                   ToolTip.Tip="Traducir (Ctrl+Enter)" IsEnabled="{Binding !IsBusy}" />
-          <Button Content="Limpiar" Command="{Binding ClearCommand}" Padding="8,3" FontSize="11"
+          <Button Content="Limpiar" Command="{Binding ClearCommand}"
                   ToolTip.Tip="Limpiar origen y traducción" />
-          <Button Content="Historial" Command="{Binding ToggleHistoryCommand}" Padding="8,3" FontSize="11" />
-          <Button Content="Copiar" Command="{Binding CopyCommand}" Padding="8,3" FontSize="11" />
-          <Button Content="Cancelar" Command="{Binding CancelCommand}" Padding="8,3" FontSize="11"
+          <Button Content="Historial" Command="{Binding ToggleHistoryCommand}" />
+          <Button Content="Copiar" Command="{Binding CopyCommand}" />
+          <Button Content="Cancelar" Command="{Binding CancelCommand}"
                   IsVisible="{Binding IsBusy}" />
-          <Button Content="Reintentar" Command="{Binding RetryCommand}" Padding="8,3" FontSize="11"
+          <Button Content="Reintentar" Command="{Binding RetryCommand}"
                   IsVisible="{Binding HasError}" />
         </StackPanel>
-      </DockPanel>
+      </Grid>
     </Border>
 
-    <Border DockPanel.Dock="Right" Width="240" Padding="8"
-            IsVisible="{Binding IsHistoryVisible}"
-            BorderBrush="{DynamicResource SystemControlForegroundBaseLowBrush}"
-            BorderThickness="1,0,0,0">
+    <Border DockPanel.Dock="Right" Width="300" MinWidth="300" Padding="10"
+            Margin="0,8,8,8" IsVisible="{Binding IsHistoryVisible}"
+            Background="{DynamicResource CardSurfaceBrush}"
+            BorderBrush="{DynamicResource SubtleBorderBrush}" BorderThickness="1"
+            CornerRadius="8">
       <DockPanel DataContext="{Binding History}">
 
-        <TextBlock Text="Historial" DockPanel.Dock="Top" FontWeight="SemiBold" Margin="0,0,0,6" />
+        <TextBlock Text="Historial" DockPanel.Dock="Top" FontWeight="SemiBold"
+                   Margin="0,0,0,8" />
 
-        <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="4" Margin="0,0,0,4">
-          <TextBox Text="{Binding SearchText}" Width="126" Watermark="Buscar…" FontSize="11" />
-          <ComboBox ItemsSource="{Binding LanguageOptions}" SelectedItem="{Binding LanguageFilter}"
-                    Width="66" FontSize="11" />
-          <Button Content="Buscar" Command="{Binding RefreshCommand}" FontSize="11" Padding="6,2" />
-        </StackPanel>
+        <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto,Auto" Margin="0,0,0,6">
+          <TextBox Grid.Column="0" MinWidth="60" Text="{Binding SearchText}"
+                   Watermark="Buscar…" FontSize="11" />
+          <ComboBox Grid.Column="1" Width="76" Margin="4,0" FontSize="11"
+                    ItemsSource="{Binding LanguageOptions}"
+                    SelectedItem="{Binding LanguageFilter}" />
+          <Button Grid.Column="2" Content="Buscar" MinWidth="58"
+                  Command="{Binding RefreshCommand}" FontSize="11" />
+        </Grid>
 
-        <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="6" Margin="0,0,0,4">
-          <CheckBox Content="Solo favoritos" IsChecked="{Binding FavoritesOnly}" FontSize="11" />
-        </StackPanel>
+        <CheckBox DockPanel.Dock="Top" Content="Solo favoritos" FontSize="11"
+                  IsChecked="{Binding FavoritesOnly}" Margin="0,0,0,6" />
 
-        <TextBlock Text="{Binding StatusText}" DockPanel.Dock="Bottom" FontSize="10" Opacity="0.7"
-                   Margin="0,2,0,4" />
+        <Grid DockPanel.Dock="Bottom" ColumnDefinitions="*,Auto" Margin="0,6,0,0">
+          <TextBlock Grid.Column="0" Text="{Binding StatusText}" FontSize="10"
+                     TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
+                     Foreground="{DynamicResource MutedTextBrush}"
+                     ToolTip.Tip="{Binding StatusText}" />
+          <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4">
+            <Button Content="&lt;" Width="28" Command="{Binding PreviousPageCommand}"
+                    FontSize="11" Padding="6,3" IsEnabled="{Binding CanGoBack}"
+                    ToolTip.Tip="Página anterior" />
+            <Button Content="&gt;" Width="28" Command="{Binding NextPageCommand}"
+                    FontSize="11" Padding="6,3" IsEnabled="{Binding CanGoForward}"
+                    ToolTip.Tip="Página siguiente" />
+          </StackPanel>
+        </Grid>
 
-        <WrapPanel DockPanel.Dock="Bottom" Orientation="Horizontal">
-          <Button Content="Usar" Command="{Binding UseSelectedCommand}" FontSize="10" Padding="5,2" Margin="0,0,4,4" />
-          <Button Content="Favorito" Command="{Binding ToggleFavoriteCommand}" FontSize="10" Padding="5,2" Margin="0,0,4,4" />
-          <Button Content="Borrar" Command="{Binding DeleteCommand}" FontSize="10" Padding="5,2" Margin="0,0,4,4" />
-          <Button Content="Limpiar" Command="{Binding ClearCommand}" FontSize="10" Padding="5,2" Margin="0,0,4,4" />
-          <Button Content="&lt;" Command="{Binding PreviousPageCommand}" FontSize="10" Padding="5,2" Margin="0,0,4,4"
-                  IsEnabled="{Binding CanGoBack}" />
-          <Button Content="&gt;" Command="{Binding NextPageCommand}" FontSize="10" Padding="5,2" Margin="0,0,4,4"
-                  IsEnabled="{Binding CanGoForward}" />
-        </WrapPanel>
+        <Grid DockPanel.Dock="Bottom" ColumnDefinitions="*,*,*,*" Margin="0,6,0,0">
+          <Button Grid.Column="0" Content="Usar" Command="{Binding UseSelectedCommand}"
+                  FontSize="10" Padding="6,3" Margin="0,0,3,0" />
+          <Button Grid.Column="1" Content="Favorito" Command="{Binding ToggleFavoriteCommand}"
+                  FontSize="10" Padding="6,3" Margin="3,0,3,0" />
+          <Button Grid.Column="2" Content="Borrar" Command="{Binding DeleteCommand}"
+                  FontSize="10" Padding="6,3" Margin="3,0,3,0" />
+          <Button Grid.Column="3" Content="Limpiar" Command="{Binding ClearCommand}"
+                  FontSize="10" Padding="6,3" Margin="3,0,0,0" />
+        </Grid>
 
-        <ListBox ItemsSource="{Binding Items}" SelectedItem="{Binding SelectedEntry}" FontSize="11">
+        <ListBox ItemsSource="{Binding Items}" SelectedItem="{Binding SelectedEntry}"
+                 FontSize="11" Background="{DynamicResource InputSurfaceBrush}"
+                 BorderBrush="{DynamicResource SubtleBorderBrush}" BorderThickness="1"
+                 CornerRadius="6">
           <ListBox.ItemTemplate>
             <DataTemplate>
               <StackPanel Spacing="2">
                 <TextBlock Text="{Binding OriginalText}" TextTrimming="CharacterEllipsis" />
-                <TextBlock Text="{Binding TranslatedText}" TextTrimming="CharacterEllipsis" Opacity="0.7" />
+                <TextBlock Text="{Binding TranslatedText}" TextTrimming="CharacterEllipsis"
+                           Foreground="{DynamicResource MutedTextBrush}" />
               </StackPanel>
             </DataTemplate>
           </ListBox.ItemTemplate>
@@ -109,22 +149,37 @@
       </DockPanel>
     </Border>
 
-    <Grid x:Name="ContentGrid" ColumnDefinitions="*,*" RowDefinitions="*" Margin="8,6">
+    <Grid x:Name="ContentGrid" ColumnDefinitions="*,*" RowDefinitions="*" Margin="10,8">
 
-      <DockPanel x:Name="SourcePanel" Grid.Row="0" Grid.Column="0" Margin="0,0,4,0">
-        <ToggleButton Content="Origen" DockPanel.Dock="Top" IsChecked="{Binding IsSourceVisible}"
-                      HorizontalAlignment="Left" FontSize="11" Margin="0,0,0,4" Padding="6,2" />
-        <TextBox x:Name="SourceTextBox" Text="{Binding SourceText}" AcceptsReturn="True"
-                 TextWrapping="Wrap" IsVisible="{Binding IsSourceVisible}"
-                 Watermark="Escribe o pega el texto a traducir…" />
-      </DockPanel>
+      <Border x:Name="SourcePanel" Grid.Row="0" Grid.Column="0" Margin="0,0,5,0"
+              Background="{DynamicResource CardSurfaceBrush}"
+              BorderBrush="{DynamicResource SubtleBorderBrush}" BorderThickness="1"
+              CornerRadius="8" Padding="10">
+        <DockPanel>
+          <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="0,0,0,6">
+            <TextBlock Grid.Column="0" Text="Origen" FontWeight="SemiBold"
+                       VerticalAlignment="Center" />
+            <ToggleButton Grid.Column="1" Content="▾" Classes="quiet"
+                          IsChecked="{Binding IsSourceVisible}"
+                          ToolTip.Tip="Mostrar u ocultar el texto de origen" />
+          </Grid>
+          <TextBox x:Name="SourceTextBox" Text="{Binding SourceText}" AcceptsReturn="True"
+                   TextWrapping="Wrap" IsVisible="{Binding IsSourceVisible}"
+                   Watermark="Escribe o pega el texto a traducir…" />
+        </DockPanel>
+      </Border>
 
-      <DockPanel x:Name="TranslationPanel" Grid.Row="0" Grid.Column="1" Margin="4,0,0,0">
-        <TextBlock Text="Traducción" DockPanel.Dock="Top" FontSize="11" Opacity="0.7"
-                   Margin="0,0,0,4" />
-        <TextBox Text="{Binding TranslatedText}" IsReadOnly="True" AcceptsReturn="True"
-                 TextWrapping="Wrap" />
-      </DockPanel>
+      <Border x:Name="TranslationPanel" Grid.Row="0" Grid.Column="1" Margin="5,0,0,0"
+              Background="{DynamicResource CardSurfaceBrush}"
+              BorderBrush="{DynamicResource SubtleBorderBrush}" BorderThickness="1"
+              CornerRadius="8" Padding="10">
+        <DockPanel>
+          <TextBlock Text="Traducción" DockPanel.Dock="Top" FontWeight="SemiBold"
+                     Foreground="{DynamicResource MutedTextBrush}" Margin="0,0,0,6" />
+          <TextBox Text="{Binding TranslatedText}" IsReadOnly="True" AcceptsReturn="True"
+                   TextWrapping="Wrap" Watermark="La traducción aparecerá aquí…" />
+        </DockPanel>
+      </Border>
 
     </Grid>
 

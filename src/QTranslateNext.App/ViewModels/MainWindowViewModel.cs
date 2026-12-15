@@ -89,6 +89,7 @@ public partial class MainWindowViewModel : ObservableObject
     [ObservableProperty] private bool isCompact;
     [ObservableProperty] private bool isHistoryVisible;
     [ObservableProperty] private string resolvedLanguagePair = string.Empty;
+    [ObservableProperty] private bool hasResolvedLanguagePair;
 
     public HistoryViewModel History { get; }
 
@@ -341,6 +342,9 @@ public partial class MainWindowViewModel : ObservableObject
         ResolvedLanguagePair = $"{result.SourceLanguage} → {result.TargetLanguage}";
         StatusText = $"Desde historial ({ResolvedLanguagePair})";
     }
+
+    partial void OnResolvedLanguagePairChanged(string value)
+        => HasResolvedLanguagePair = !string.IsNullOrWhiteSpace(value);
 
     private static bool IsAuto(string? language)
         => string.Equals(language, "auto", StringComparison.OrdinalIgnoreCase);

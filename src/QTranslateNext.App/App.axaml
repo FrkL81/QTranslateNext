@@ -38,6 +38,20 @@
             </FluentTheme.Palettes>
         </FluentTheme>
 
+        <!-- Superficies y controles con el mismo lenguaje visual en todas las vistas. -->
+        <Style Selector="TextBox">
+            <Setter Property="CornerRadius" Value="6" />
+            <Setter Property="Padding" Value="8,6" />
+            <Setter Property="Background" Value="{DynamicResource InputSurfaceBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource SubtleBorderBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Foreground" Value="{DynamicResource SystemControlForegroundBaseHighBrush}" />
+        </Style>
+        <Style Selector="Button">
+            <Setter Property="CornerRadius" Value="6" />
+            <Setter Property="Padding" Value="10,5" />
+        </Style>
+
         <!-- Cabeceras discretas y botones secundarios sin el aspecto llamativo por defecto. -->
         <Style Selector="ToggleButton.quiet">
             <Setter Property="Background" Value="Transparent" />

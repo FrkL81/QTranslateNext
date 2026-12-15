@@ -51,6 +51,7 @@ public partial class MainWindow : Window
             UpdateLayoutMode();
             SaveWindowState();
         };
+        LayoutUpdated += (_, _) => UpdateLayoutMode();
         PositionChanged += (_, _) => SaveWindowState();
         Closing += (_, _) => SaveWindowState(immediate: true);
         KeyDown += OnKeyDown;
@@ -60,6 +61,10 @@ public partial class MainWindow : Window
             if (args.PropertyName == nameof(MainWindowViewModel.IsPinned))
             {
                 Topmost = _viewModel.IsPinned;
+            }
+            else if (args.PropertyName == nameof(MainWindowViewModel.IsHistoryVisible))
+            {
+                UpdateLayoutMode();
             }
         };
         _viewModel.FocusSourceRequested += (_, _) => FocusSource();
@@ -79,8 +84,14 @@ public partial class MainWindow : Window
 
     private void UpdateLayoutMode()
     {
-        var width = Bounds.Width > 0 ? Bounds.Width : Width;
-        var compact = width < 560;
+        // Se decide con el ancho realmente disponible para las tarjetas: al abrir
+        // el historial (300 px) se apilan aunque la ventana siga midiendo 540 px.
+        const double historyWidth = 300;
+        var windowWidth = Bounds.Width > 0 ? Bounds.Width : Width;
+        var available = ContentGrid.Bounds.Width > 0
+            ? ContentGrid.Bounds.Width
+            : windowWidth - 20 - (_viewModel.IsHistoryVisible ? historyWidth : 0);
+        var compact = available < 470;
         if (compact == _compact)
         {
             return;
