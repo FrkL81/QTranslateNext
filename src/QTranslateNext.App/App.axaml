@@ -11,17 +11,17 @@
             <FluentTheme.Palettes>
                 <fluent:ColorPaletteResources x:Key="Dark"
                     Accent="#FF5E81AC"
-                    AltHigh="#FF1E222A" AltMediumHigh="#FF252A34" AltMedium="#FF2F3643"
-                    AltMediumLow="#FF282E39" AltLow="#FF16191F"
-                    BaseHigh="#FFE5E9F0" BaseMediumHigh="#FFC3CBD6" BaseMedium="#FFA3AEBF"
-                    BaseMediumLow="#FF7E8998" BaseLow="#FF3E4756"
-                    ChromeAltLow="#FFA3AEBF" ChromeBlackHigh="#FF0B0D11" ChromeBlackLow="#FF3E4756"
-                    ChromeBlackMedium="#FF282E39" ChromeBlackMediumLow="#FF1E222A"
-                    ChromeDisabledHigh="#FF2F3643" ChromeDisabledLow="#FF7E8998" ChromeGray="#FF7E8998"
-                    ChromeHigh="#FF3E4756" ChromeLow="#FF16191F" ChromeMedium="#FF252A34"
-                    ChromeMediumLow="#FF1E222A" ChromeWhite="#FFF3F5F8"
-                    ErrorText="#FFFF8A80" ListLow="#FF252A34" ListMedium="#FF2F3643"
-                    RegionColor="#FF16191F" />
+                    AltHigh="#FF101318" AltMediumHigh="#FF12151B" AltMedium="#FF161A22"
+                    AltMediumLow="#FF0B0D11" AltLow="#FF08090C"
+                    BaseHigh="#FFE5E9F0" BaseMediumHigh="#FFC3CBD6" BaseMedium="#FF9AA5B5"
+                    BaseMediumLow="#FF7E8998" BaseLow="#FF232833"
+                    ChromeAltLow="#FF9AA5B5" ChromeBlackHigh="#FF050608" ChromeBlackLow="#FF232833"
+                    ChromeBlackMedium="#FF12151B" ChromeBlackMediumLow="#FF0B0D11"
+                    ChromeDisabledHigh="#FF161A22" ChromeDisabledLow="#FF7E8998" ChromeGray="#FF7E8998"
+                    ChromeHigh="#FF232833" ChromeLow="#FF08090C" ChromeMedium="#FF101318"
+                    ChromeMediumLow="#FF0B0D11" ChromeWhite="#FFF3F5F8"
+                    ErrorText="#FFFF8A80" ListLow="#FF101318" ListMedium="#FF181D26"
+                    RegionColor="#FF08090C" />
                 <fluent:ColorPaletteResources x:Key="Light"
                     Accent="#FF4F7CAC"
                     AltHigh="#FFFFFFFF" AltMediumHigh="#FFF8FAFC" AltMedium="#FFF3F5F8"
@@ -69,12 +69,12 @@
         <ResourceDictionary>
             <ResourceDictionary.ThemeDictionaries>
                 <ResourceDictionary x:Key="Dark">
-                    <SolidColorBrush x:Key="WindowSurfaceBrush" Color="#FF16191F" />
-                    <SolidColorBrush x:Key="CardSurfaceBrush" Color="#FF1E222A" />
-                    <SolidColorBrush x:Key="InputSurfaceBrush" Color="#FF252A34" />
-                    <SolidColorBrush x:Key="SubtleBorderBrush" Color="#FF39414E" />
-                    <SolidColorBrush x:Key="MutedTextBrush" Color="#FFA3AEBF" />
-                    <SolidColorBrush x:Key="BadgeSurfaceBrush" Color="#FF2F3643" />
+                    <SolidColorBrush x:Key="WindowSurfaceBrush" Color="#FF08090C" />
+                    <SolidColorBrush x:Key="CardSurfaceBrush" Color="#FF101318" />
+                    <SolidColorBrush x:Key="InputSurfaceBrush" Color="#FF0B0D11" />
+                    <SolidColorBrush x:Key="SubtleBorderBrush" Color="#FF232833" />
+                    <SolidColorBrush x:Key="MutedTextBrush" Color="#FF9AA5B5" />
+                    <SolidColorBrush x:Key="BadgeSurfaceBrush" Color="#FF181D26" />
                 </ResourceDictionary>
                 <ResourceDictionary x:Key="Light">
                     <SolidColorBrush x:Key="WindowSurfaceBrush" Color="#FFF3F5F8" />
