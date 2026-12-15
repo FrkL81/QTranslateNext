@@ -3,7 +3,6 @@ using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
 using Avalonia.Media;
-using Avalonia.Platform;
 using Avalonia.Styling;
 using Avalonia.Threading;
 using Microsoft.Extensions.DependencyInjection;
@@ -256,8 +255,8 @@ public partial class App : Application
         MainWindowViewModel viewModel,
         IHotkeyService hotkeys)
     {
-        var icon = new WindowIcon(
-            AssetLoader.Open(new Uri("avares://QTranslateNext.App/Assets/qtn.ico")));
+        var icon = AppIcons.CreateWindowIcon();
+        AppLog.Current.Info($"official icon loaded uri={AppIcons.IcoUri}");
 
         _trayIcon = new TrayIcon
         {

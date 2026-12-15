@@ -21,6 +21,7 @@ public partial class MainWindow : Window
     public MainWindow(MainWindowViewModel viewModel, ISettingsService settings)
     {
         InitializeComponent();
+        Icon = AppIcons.CreateWindowIcon();
 
         _viewModel = viewModel;
         _settings = settings;

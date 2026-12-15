@@ -9,6 +9,7 @@
     <BuiltInComInteropSupport>true</BuiltInComInteropSupport>
     <!-- AVLN3001: MainWindow se crea por DI con parámetros; el XAML compilado no necesita loader en tiempo de ejecución. -->
     <NoWarn>$(NoWarn);AVLN3001</NoWarn>
+    <ApplicationIcon>..\..\images\logo.ico</ApplicationIcon>
   </PropertyGroup>
 
   <ItemGroup>
@@ -17,7 +18,8 @@
   </ItemGroup>
 
   <ItemGroup>
-    <AvaloniaResource Include="Assets\qtn.ico" />
+    <AvaloniaResource Include="..\..\images\logo.ico" Link="Assets/logo.ico" />
+    <AvaloniaResource Include="..\..\images\logo.png" Link="Assets/logo.png" />
   </ItemGroup>
 
   <ItemGroup>
