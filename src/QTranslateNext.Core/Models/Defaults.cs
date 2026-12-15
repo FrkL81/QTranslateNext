@@ -18,7 +18,7 @@ public static class Defaults
     public static AppSettings CreateAppSettings() => new(
         new LanguageSettings("es", "en", DefaultLanguages),
         new ProviderSettings(ProviderName, string.Empty, null),
-        new HotkeySettings("Ctrl+Alt+Q", "Ctrl+Alt+Space", true, 500, true, false),
+        new HotkeySettings("Ctrl+Alt+Q", "Ctrl+Alt+W", true, 500, true, false),
         new UiSettings(
             ThemeMode.Dark, true, true, false, false, false,
             WindowPlacement.NearCursor, false,

@@ -1,4 +1,5 @@
 using Avalonia.Threading;
+using QTranslateNext.App.Services;
 using QTranslateNext.Infrastructure.Diagnostics;
 
 namespace QTranslateNext.App;
@@ -58,13 +59,17 @@ internal static class GlobalExceptionHandlers
         (_logger ?? AppLog.Current).Info("Manejador Dispatcher.UIThread instalado tras inicializar Avalonia.");
     }
 
-    /// <summary>Permite mostrar el error en la barra de estado cuando ya existe UI.</summary>
+    /// <summary>
+    /// Permite mostrar el error en la barra de estado cuando ya existe UI.
+    /// Los manejadores de AppDomain/TaskScheduler llegan desde hilos cualquiera:
+    /// el reporter se publica siempre en el dispatcher de Avalonia.
+    /// </summary>
     public static void SetStatusReporter(Action<string> reporter)
     {
         ArgumentNullException.ThrowIfNull(reporter);
         lock (Sync)
         {
-            _statusReporter = reporter;
+            _statusReporter = message => UiThread.Post(() => reporter(message));
         }
     }
 

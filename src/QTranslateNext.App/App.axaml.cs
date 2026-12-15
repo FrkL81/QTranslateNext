@@ -109,7 +109,7 @@ public partial class App : Application
             }
 
             // La geometría de la ventana también dispara Changed: solo reaccionamos a lo relevante.
-            settings.Changed += (_, updated) =>
+            settings.Changed += (_, updated) => UiThread.Post(() =>
             {
                 if (updated.Ui.Theme != _lastAppliedSettings.Ui.Theme)
                 {
@@ -143,7 +143,7 @@ public partial class App : Application
                 }
 
                 _lastAppliedSettings = updated;
-            };
+            });
 
             SetupTray(window, viewModel, hotkeys);
             Services.GetRequiredService<WindowsStartupService>().SetEnabled(settings.Current.Ui.StartWithSystem);

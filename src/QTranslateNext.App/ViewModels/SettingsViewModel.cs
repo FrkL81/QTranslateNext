@@ -83,7 +83,7 @@ public partial class SettingsViewModel : ObservableObject
     [ObservableProperty] private WindowPlacement placement;
     [ObservableProperty] private bool autoCopyResult;
     [ObservableProperty] private string translateSelectionHotkey = "Ctrl+Alt+Q";
-    [ObservableProperty] private string toggleWindowHotkey = "Ctrl+Alt+Space";
+    [ObservableProperty] private string toggleWindowHotkey = "Ctrl+Alt+W";
     [ObservableProperty] private bool doubleCopyEnabled;
     [ObservableProperty] private int doubleCopyIntervalMs;
     [ObservableProperty] private bool restoreClipboard;
