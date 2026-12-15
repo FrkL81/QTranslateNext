@@ -2,7 +2,7 @@
 
 Herramienta de escritorio para Windows 10/11 que traduce texto seleccionado con un modelo LLM compatible con OpenAI. Ventana compacta, resultados en streaming, atajos globales y residente en la bandeja. Sin telemetría.
 
-Implementación del MVP según `spec.md` v0.4.2 y `contracts.md` v2.1, con las correcciones de las órdenes 002 y 003 (documentación de diseño en `docs/`, carpeta ignorada por git).
+Implementación del MVP según `spec.md` v0.4.2 y `contracts.md` v2.1, con las correcciones de las órdenes 002, 003 y 004 (documentación de diseño en `docs/`, carpeta ignorada por git).
 
 ## Requisitos
 
@@ -40,7 +40,9 @@ dotnet run --project src/QTranslateNext.App
 3. Pestaña **Idiomas y perfil**: edita la lista de códigos BCP 47 disponibles (por defecto `es, en, pt-BR, fr, de, it, zh-Hans`), elige principal, secundario y perfil (`Standard`, `Technical`, `Programming`, `Academic`, `Informal`). Los códigos inválidos se ignoran con un aviso; principal y secundario siempre quedan incluidos. Los cambios se reflejan al instante en los desplegables de la ventana principal y del historial.
 4. Pulsa **Guardar**. El indicador de la barra muestra `proveedor · modelo`.
 
-Deja **origen y destino en `auto`** para traducción bidireccional: el detector local (Lingua, modo de baja precisión) decide; si detecta el idioma principal traduce al secundario, y en cualquier otro caso al principal. La barra de estado muestra el par realmente usado, p. ej. `Completado (en → es)` o `Desde caché (es → en)`, sin cambiar los selectores. Si eliges un destino manual, ese idioma se respeta en los siguientes disparos hasta que vuelvas a seleccionar `auto`.
+Deja **origen y destino en `auto`** para traducción bidireccional: el detector local (Lingua, modo de baja precisión) decide; si detecta el idioma principal traduce al secundario, y en cualquier otro caso al principal. La barra de estado muestra el par realmente usado, p. ej. `Completado (en → es)` o `Desde caché (es → en)`, sin cambiar los selectores.
+
+Cada **captura global** (`Ctrl+Alt+Q`, doble copia o *Traducir portapapeles*) vuelve a poner `auto → auto`, de modo que `en → es` y `es → en` se detectan por separado aunque antes hubieras forzado un par. El botón **Traducir** (`Ctrl+Enter`) conserva los idiomas elegidos en los combos, para ajustar la salida o retraducir. Guardar ajustes ya no vacía los desplegables: la selección se restaura y cae a `auto` solo si el código desaparece de la lista configurada.
 
 Si el proveedor devuelve un error de clave, límite de uso o caída, la ventana muestra un mensaje claro y un botón **Reintentar**. No se muestra texto parcial como si fuera la traducción completa. Si el modelo agota su contexto, la aplicación ofrece traducir por partes automáticamente.
 
@@ -50,16 +52,22 @@ Si el proveedor devuelve un error de clave, límite de uso o caída, la ventana 
 | :--- | :--- |
 | `Ctrl+Alt+Q` | Captura la selección de la aplicación activa y traduce |
 | `Ctrl+C` dos veces (≤ 500 ms) | Traduce el contenido del portapapeles |
-| `Ctrl+Alt+Space` | Muestra/oculta la ventana |
+| `Ctrl+Alt+W` | Muestra/oculta la ventana (nuevo valor por defecto) |
 | `Ctrl+Enter` | Traducir ahora |
 | `Esc` | Cancela si está traduciendo; si no, oculta la ventana |
 | `Ctrl+Shift+C` | Copiar la traducción |
 | `Ctrl+L` | Foco en el texto de origen |
 | `Ctrl+Shift+S` | Intercambiar idiomas |
 
-Todos son configurables en **Ajustes** (se admiten `F1` a `F12`). La bandeja ofrece *Mostrar*, *Traducir portapapeles*, *Pausar atajos*, *Ajustes* y *Salir*. La captura ocurre **antes** de mostrar o activar la ventana, para que el foco siga en la aplicación de origen; espera a que se suelten los modificadores y usa `Ctrl+Insert` como segundo intento.
+Todos son configurables en **Ajustes → Atajos** (se admiten `F1` a `F12`). Si ya tenías un `settings.json` de una versión anterior, tu atajo guardado se conserva; cámbialo a `Ctrl+Alt+W` en ese panel si quieres adoptar el nuevo valor por defecto (`Ctrl+Alt+Space` solía chocar con lanzadores y teclados IME de Windows). La bandeja ofrece *Mostrar*, *Traducir portapapeles*, *Pausar atajos*, *Ajustes* y *Salir*. La captura ocurre **antes** de mostrar o activar la ventana, para que el foco siga en la aplicación de origen; espera a que se suelten los modificadores y usa `Ctrl+Insert` como segundo intento.
 
 La barra inferior incluye **Traducir** y **Limpiar**. Si llega un nuevo texto por atajo mientras traduce, se cancela la traducción anterior y se procesa el nuevo. **Limpiar** cancela, vacía origen/resultado/error y devuelve el foco al campo de origen. Redimensionar o mover la ventana ya no restablece el idioma, el perfil ni el proveedor elegidos.
+
+## Interfaz y temas
+
+La ventana abre a **540 × 360 px** (mínimo 400 × 260) y recuerda el tamaño y la posición. Origen y traducción son tarjetas redondeadas; el par resuelto aparece como una insignia discreta, el proveedor se recorta con elipsis y los mensajes largos de estado nunca empujan los botones. El panel de historial mide 300 px, con **Buscar** siempre visible y las flechas de paginación juntas.
+
+Hay cuatro temas en **Ajustes → Apariencia**: **Oscuro**, **Claro**, **Suave (intermedio)** y **Sistema**. *Suave* usa una pizarra equilibrada (`#252A34` / `#2F3643` / `#282E39`) con acento índigo; se aplica en caliente. Los antiguos valores `dark`, `light` y `system` de `settings.json` siguen leyéndose correctamente.
 
 ## Icono oficial
 
@@ -99,8 +107,9 @@ Qué buscar si "no pasa nada" al pulsar el atajo:
 5. `capture before window ... hasText=...` seguido de `window shown AFTER capture ...` — confirma que se capturó antes de quitar el foco.
 6. `capture no text ...` — no había selección; se abre la ventana vacía con el mensaje *No se detectó texto seleccionado*.
 7. `language detection requested confidence=...` y `translation resolved source=... target=... confidence=...` — confirman autodetección y par final, sin texto.
-8. `official icon loaded uri=avares://QTranslateNext.App/Assets/logo.ico` — el logo oficial se cargó desde recursos.
-9. `provider request GET/POST ...` y `provider response ... status=...` — URLs, códigos HTTP y duración.
+8. `theme applied mode=... variant=...` — tema aplicado (con `Soft` debe aparecer `variant=Soft`).
+9. `official icon loaded uri=avares://QTranslateNext.App/Assets/logo.ico` — el logo oficial se cargó desde recursos.
+10. `provider request GET/POST ...` y `provider response ... status=...` — URLs, códigos HTTP y duración.
 
 Variables de diagnóstico:
 
@@ -139,7 +148,7 @@ La dependencia apunta siempre hacia el Core (contracts §1). Sin telemetría; la
 14. **Doble copia**: selecciona texto y pulsa `Ctrl+C` dos veces rápido; se abre la ventana con el contenido nuevo, no con el anterior.
 15. **Bandeja**: cierra la ventana (X) y comprueba que el proceso sigue vivo y el atajo funciona; menú *Pausar atajos* y *Salir*.
 16. **Historial**: abre el panel, busca por texto, filtra por idioma, marca un favorito, limpia y comprueba que el favorito permanece; pulsa **Usar** en una entrada y comprueba que no hay llamada al proveedor.
-17. **Temas**: cambia entre Oscuro, Claro y Sistema; el cambio se aplica al instante y se conserva al reiniciar.
+17. **Temas**: cambia entre Oscuro, Claro, Suave (intermedio) y Sistema; el cambio se aplica al instante y se conserva al reiniciar.
 18. **Listar modelos y probar conexión**: con Ollama o FreeLLMAPI en `http://127.0.0.1:31415`, verifica ambos botones; **Probar conexión** muestra una traducción real y el modelo elegido se conserva al cerrar y reiniciar.
 19. **Endpoint sin `/v1`**: configura la base sin `/v1` en un servidor que lo exija; el reintento automático funciona y el log registra la URL final.
 20. **Sin selección**: pulsa `Ctrl+Alt+Q` sin seleccionar nada; la ventana se abre vacía, con el foco en el origen y el mensaje discreto *No se detectó texto seleccionado* (no usa el portapapeles antiguo).
@@ -154,6 +163,10 @@ La dependencia apunta siempre hacia el Core (contracts §1). Sin telemetría; la
 29. **Ventana y bandeja**: con `NearCursor`, la ventana aparece junto al ratón dentro del monitor; activa *Minimizar a la bandeja*, minimiza y comprueba que desaparece; usa el menú *Mostrar* para recuperarla. Activa *Siempre encima* y comprueba que el botón **Fijar** queda marcado.
 30. **Icono nítido**: comprueba el icono en la bandeja, la barra de tareas y el Explorador; en el log debe aparecer `official icon loaded` sin excepciones.
 31. **Atajo F12**: configura `Ctrl+F12` en Ajustes, guarda y comprueba que se registra; si está ocupado, el estado muestra los errores de registro.
+32. **Capturas alternas**: traduce manualmente `en → fr`, dispara `Ctrl+Alt+Q` sobre texto en español y comprueba que los combos vuelven a `auto → auto` y el par resuelto es `es → en`; repite con texto en inglés.
+33. **Guardar ajustes sin vaciar combos**: con un par manual visible, guarda la geometría o cambios sin modificar idiomas; los selectores siguen con el mismo valor y no aparece `NullReferenceException` en el log.
+34. **Sin recortes**: con la ventana inicial de 540 × 360, verifica que `auto` se lee completo, el indicador de proveedor se recorta con elipsis, **Buscar** no se corta, `<` y `>` están juntos y **Copiar** sigue visible con un mensaje largo de atajo ocupado.
+35. **Tema Suave**: selecciona *Suave (intermedio)*, comprueba el cambio en caliente y que el log registra `theme applied mode=Soft variant=Soft`; reinicia y verifica que persiste.
 
 ## Límites conocidos
 
@@ -164,4 +177,4 @@ La dependencia apunta siempre hacia el Core (contracts §1). Sin telemetría; la
 - Sin OCR, sin sincronización entre dispositivos y sin alternativas/explicaciones de traducción (post-MVP).
 - La detección automática usa Lingua en modo de baja precisión; textos muy cortos pueden clasificarse con baja confianza. El par resuelto siempre queda visible en la barra de estado.
 
-Detalle de ejecución, desviaciones y dependencias: `docs/reportes/reporte_001.md` (MVP), `docs/reportes/reporte_002.md` y `docs/reportes/reporte_003.md` (correcciones).
+Detalle de ejecución, desviaciones y dependencias: `docs/reportes/reporte_001.md` (MVP), `docs/reportes/reporte_002.md`, `docs/reportes/reporte_003.md` y `docs/reportes/reporte_004.md` (correcciones).

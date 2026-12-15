@@ -201,6 +201,7 @@ public partial class App : Application
             ThemeMode.Soft => SoftThemeVariant,
             _ => ThemeVariant.Default
         };
+        AppLog.Current.Info($"theme applied mode={mode} variant={RequestedThemeVariant}");
     }
 
     private async void OnTriggered(
