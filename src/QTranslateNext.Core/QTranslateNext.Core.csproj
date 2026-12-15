@@ -5,6 +5,9 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <LangVersion>latest</LangVersion>
+    <!-- El perfil portable publica un único exe: los PDB de proyectos referenciados
+         se copiarían como archivos sueltos si se generan en Release. -->
+    <DebugType Condition="'$(Configuration)' == 'Release'">none</DebugType>
     <Description>Modelos, interfaces y lógica pura de QTranslateNext. Sin dependencias de UI, E/S ni infraestructura.</Description>
   </PropertyGroup>
 

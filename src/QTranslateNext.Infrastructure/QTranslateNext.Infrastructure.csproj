@@ -5,6 +5,8 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <LangVersion>latest</LangVersion>
+    <!-- Evita PDB sueltos junto al ejecutable publicado en Release. -->
+    <DebugType Condition="'$(Configuration)' == 'Release'">none</DebugType>
     <Description>Implementaciones de almacenamiento, proveedores y servicios de plataforma de QTranslateNext.</Description>
   </PropertyGroup>
 
