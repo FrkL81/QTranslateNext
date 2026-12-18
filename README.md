@@ -2,7 +2,9 @@
 
 Herramienta de escritorio para Windows 10/11 que traduce texto seleccionado con un modelo LLM compatible con OpenAI. Ventana compacta, resultados en streaming, atajos globales y residente en la bandeja. Sin telemetría.
 
-Implementación del MVP según `spec.md` v0.4.2 y `contracts.md` v2.1, con las correcciones de las órdenes 002 a 006 (documentación de diseño en `docs/`, carpeta ignorada por git).
+Implementación del MVP según `spec.md` v0.8.0 y `contracts.md` v2.2, con las correcciones y mejoras de las órdenes 002 a 008 (documentación de diseño en `docs/`, carpeta ignorada por git).
+
+La versión actual es **0.8.0** y está centralizada en `Directory.Build.props`: se refleja en los ensamblados, en las propiedades del `.exe` y en el log de arranque (`version=0.8.0+<hash>`). Hasta alcanzar 1.0 se usa una política de versionado incremental `0.x.y`, con un commit por hito (`V1`–`V4` en esta entrega).
 
 ## Requisitos
 
@@ -38,7 +40,7 @@ El perfil `PortableWinX64` genera **un único `.exe` dependiente del framework**
 dotnet publish src/QTranslateNext.App/QTranslateNext.App.csproj -c Release -p:PublishProfile=PortableWinX64
 ```
 
-El resultado es `publish/win-x64/QTranslateNext.App.exe` (104.615.690 bytes, ~99,77 MiB; `win-x64`, `PublishSingleFile`, sin DLLs ni PDBs al lado). El perfil `Properties/PublishProfiles/PortableWinX64.pubxml` fija `win-x64`, archivo único, bibliotecas nativas extraídas y sin `PublishTrimmed` (para no romper reflexión de Avalonia, Lingua o `System.Text.Json`). El SDK 10 no permite comprimir un *single-file* framework-dependent (`NETSDK1176`), así que la compresión se anula solo en este modo; el perfil conserva la preferencia para publicaciones autocontenidas. `publish/` está ignorado por git.
+El resultado es `publish/win-x64/QTranslateNext.App.exe` (104.623.882 bytes, ~99,78 MiB; `win-x64`, `PublishSingleFile`, sin DLLs ni PDBs al lado). El perfil `Properties/PublishProfiles/PortableWinX64.pubxml` fija `win-x64`, archivo único, bibliotecas nativas extraídas y sin `PublishTrimmed` (para no romper reflexión de Avalonia, Lingua o `System.Text.Json`). El SDK 10 no permite comprimir un *single-file* framework-dependent (`NETSDK1176`), así que la compresión se anula solo en este modo; el perfil conserva la preferencia para publicaciones autocontenidas. `publish/` está ignorado por git.
 
 Los modelos de Lingua se incrustan como recursos en la aplicación y se extraen la primera vez a `%TEMP%\QTranslateNext\LinguaModels`; por eso no hay una carpeta `Lingua` junto al `.exe`. Copia solo el `.exe` a otra máquina Windows x64 con .NET 10 Desktop y ejecútalo. Para probarlo sin endpoint: `$env:QTN_MOCK="1"; .\QTranslateNext.App.exe`.
 
@@ -89,11 +91,15 @@ La barra inferior incluye **Traducir**, **Limpiar** y **Reemplazar**. Si llega u
 
 ## Interfaz y temas
 
-La ventana abre a **600 × 360 px** (mínimo 420 × 260) y recuerda el tamaño y la posición. Origen y traducción son tarjetas redondeadas; el par resuelto aparece como una insignia discreta, el proveedor se recorta con elipsis y los mensajes largos de estado nunca empujan los botones. El botón **⇄** usa un icono vectorial nítido a cualquier DPI y *Fijar* mantiene un borde sutil cuando está activo. El panel de historial mide 300 px, con **Buscar** siempre visible y las flechas de paginación juntas.
+Por defecto la ventana abre a **600 × 360 px** (mínimo 420 × 260), en estado normal y centrada en pantalla. Dentro de la misma sesión conserva el tamaño y la última posición al ocultarla y volver a mostrarla, sin escribirlos en `settings.json`. En **Ajustes → Apariencia**, la opción **Recordar tamaño y posición de la ventana al reiniciar** (desactivada por defecto) permite restaurar ancho, alto, posición y maximizado tras reiniciar. Origen y traducción son tarjetas redondeadas; el par resuelto aparece como una insignia discreta, el proveedor se recorta con elipsis y los mensajes largos de estado nunca empujan los botones. El botón **⇄** usa un icono vectorial nítido a cualquier DPI y *Fijar* mantiene un borde sutil cuando está activo. El panel de historial mide 300 px, con **Buscar** siempre visible y las flechas de paginación juntas.
 
 Hay cuatro temas en **Ajustes → Apariencia**: **Oscuro**, **Claro**, **Suave (intermedio)** y **Sistema**. *Suave* usa una pizarra equilibrada (`#252A34` / `#2F3643` / `#282E39`) con acento índigo; se aplica en caliente. Los antiguos valores `dark`, `light` y `system` de `settings.json` siguen leyéndose correctamente.
 
 Con **Iniciar minimizada en la bandeja** activado, la ventana no se crea como principal ni se muestra: solo quedan el icono de bandeja y los atajos, y el log registra `startup mode=minimized-to-tray`. Un `Maximized=true` heredado de `settings.json` no se impone; la primera apertura (*Mostrar*, `Ctrl+Alt+W`, `Ctrl+Alt+Q`, portapapeles o segunda instancia) usa tamaño normal. La ventana oculta o minimizada nunca sobrescribe la geometría guardada. Al cerrar con **X**, `CloseToTray=false` termina la aplicación y `CloseToTray=true` la oculta en la bandeja (el ciclo de vida usa `OnExplicitShutdown`).
+
+## Acerca de
+
+La última pestaña de **Ajustes**, **Acerca de**, muestra el logo oficial, el título **QTranslateNext**, **Versión 0.8.0** y una descripción breve: una herramienta ágil de traducción de escritorio impulsada por modelos LLM compatibles con OpenAI, local y sin telemetría. El crédito es exclusivamente **Creado por FrkL81**, con un botón clicable a `https://github.com/FrkL81`; no se incluye ningún otro nombre personal.
 
 ## Icono oficial
 
@@ -195,11 +201,14 @@ La dependencia apunta siempre hacia el Core (contracts §1). Sin telemetría; la
 35. **Tema Suave**: selecciona *Suave (intermedio)*, comprueba el cambio en caliente y que el log registra `theme applied mode=Soft variant=Soft`; reinicia y verifica que persiste. Alterna con **Oscuro** y confirma que el paso a negro profundo es evidente.
 36. **Migración de atajo**: arranca con un `settings.json` que tenga `Ctrl+Alt+Space`; debe cambiar a `Ctrl+Alt+W` una sola vez, con `settings migrated schema=0->2` en el log. Cambia el valor a mano, reinicia y comprueba que ya no se toca.
 37. **Restaurar atajos**: en *Ajustes → Atajos*, pulsa **Restaurar por defecto**, guarda y verifica los seis valores de fábrica.
-38. **Portable framework-dependent**: copia solo `publish/win-x64/QTranslateNext.App.exe` (104.615.690 bytes) a una carpeta vacía, arráncalo con `QTN_MOCK=1` y comprueba que abre, detecta idiomas y escribe logs sin DLLs ni PDBs al lado (necesita .NET 10 Desktop instalado).
+38. **Portable framework-dependent**: copia solo `publish/win-x64/QTranslateNext.App.exe` (104.623.882 bytes) a una carpeta vacía, arráncalo con `QTN_MOCK=1` y comprueba que abre, detecta idiomas y escribe logs sin DLLs ni PDBs al lado (necesita .NET 10 Desktop instalado).
 39. **Inicio minimizado real**: activa *Iniciar minimizada en la bandeja*, pon `"Maximized": true` en `settings.json` y reinicia. No debe aparecer ventana alguna; el log debe mostrar `startup mode=minimized-to-tray`.
 40. **Apertura tras inicio minimizado**: desde el estado anterior pulsa *Mostrar* en la bandeja, `Ctrl+Alt+W` y `Ctrl+Alt+Q`; la ventana debe abrirse a tamaño normal y en la ubicación configurada, sin geometría corrupta.
 41. **Cierre con `CloseToTray=false`**: desactiva *Cerrar a la bandeja*, cierra con **X** y comprueba que el proceso termina; reactívalo y comprueba que **X** solo oculta la ventana.
 42. **Reemplazar selección**: escribe texto en Bloc de notas, OpenOffice, Word o un campo editable del navegador, selecciónalo y pulsa `Ctrl+Alt+Q`; cuando termine la traducción, pulsa **Reemplazar** (o `Ctrl+Shift+Enter`). La ventana debe ocultarse, la selección debe quedar sustituida por la traducción y el portapapeles original debe conservarse. Repite cerrando la ventana de origen entre captura y reemplazo: no debe pegarse nada y debe aparecer el aviso.
+43. **Geometría por sesión (valores por defecto)**: con *Recordar tamaño y posición al reiniciar* desactivado, redimensiona o maximiza la ventana, ocúltala con `Esc` y vuelve a mostrarla con `Ctrl+Alt+W`; tamaño y posición se conservan durante la sesión. Cierra la aplicación y vuelve a abrirla: debe arrancar a `600 × 360`, normal y centrada, aunque `settings.json` contuviera una geometría anterior; mover o redimensionar no debe modificar `Ui.Window`.
+44. **Geometría persistente**: activa *Recordar tamaño y posición de la ventana al reiniciar* en *Ajustes → Apariencia*, guarda, mueve y redimensiona o maximiza la ventana, y reinicia. Deben restaurarse ancho, alto, posición y estado maximizado. Desactiva la opción y reinicia de nuevo: vuelve al tamaño compacto por defecto.
+45. **Pestaña Acerca de**: abre *Ajustes → Acerca de* y comprueba el logo oficial, **Versión 0.8.0**, la descripción sin telemetría, **Creado por FrkL81** y que el botón abre `https://github.com/FrkL81` en el navegador predeterminado.
 
 ## Límites conocidos
 
@@ -211,4 +220,4 @@ La dependencia apunta siempre hacia el Core (contracts §1). Sin telemetría; la
 - La detección automática usa Lingua en modo de baja precisión; textos muy cortos pueden clasificarse con baja confianza. El par resuelto siempre queda visible en la barra de estado.
 - **Reemplazar** necesita que la selección siga vigente en un campo editable: no funciona en documentos de solo lectura ni si cambias de aplicación antes de pulsar. Las aplicaciones elevadas (administrador) pueden bloquear el `Ctrl+V` simulado por el aislamiento de integridad de Windows; usa un editor con el mismo nivel de privilegio.
 
-Detalle de ejecución, desviaciones y dependencias: `docs/reportes/reporte_001.md` (MVP), `docs/reportes/reporte_002.md`, `docs/reportes/reporte_003.md`, `docs/reportes/reporte_004.md`, `docs/reportes/reporte_005.md`, `docs/reportes/reporte_006.md` y `docs/reportes/reporte_007.md` (correcciones).
+Detalle de ejecución, desviaciones y dependencias: `docs/reportes/reporte_001.md` (MVP), `docs/reportes/reporte_002.md`, `docs/reportes/reporte_003.md`, `docs/reportes/reporte_004.md`, `docs/reportes/reporte_005.md`, `docs/reportes/reporte_006.md`, `docs/reportes/reporte_007.md` (correcciones) y `docs/reportes/reporte_008.md` (geometría configurable, versión `0.8.0` y *Acerca de*).
