@@ -24,7 +24,7 @@ public class WindowGeometryTests
     {
         var plan = WindowGeometryPolicy.For(Ui(remember: false), Ui(remember: false).Window);
 
-        Assert.Equal(600, plan.Width);
+        Assert.Equal(640, plan.Width);
         Assert.Equal(360, plan.Height);
         Assert.True(plan.CenterScreen);
         Assert.False(plan.RestorePosition);

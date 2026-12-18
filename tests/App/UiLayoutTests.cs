@@ -9,9 +9,9 @@ namespace QTranslateNext.Tests.App;
 public class UiLayoutTests
 {
     [Fact]
-    public void DefaultWindowSize_Is600By360()
+    public void DefaultWindowSize_Is640By360()
     {
-        Assert.Equal(600, Defaults.WindowWidth);
+        Assert.Equal(640, Defaults.WindowWidth);
         Assert.Equal(360, Defaults.WindowHeight);
     }
 
@@ -21,7 +21,7 @@ public class UiLayoutTests
         var main = ReadView("MainWindow.axaml");
         var settings = ReadView("SettingsWindow.axaml");
 
-        Assert.Contains("Width=\"600\" Height=\"360\" MinWidth=\"420\" MinHeight=\"260\"", main);
+        Assert.Contains("Width=\"640\" Height=\"360\" MinWidth=\"420\" MinHeight=\"260\"", main);
         Assert.Contains("ColumnDefinitions=\"Auto,Auto,Auto,Auto,Auto,*,Auto,Auto\"", main);
         Assert.Contains("MinWidth=\"82\"", main);
         Assert.Contains("HasResolvedLanguagePair", main);
@@ -71,7 +71,7 @@ public class UiLayoutTests
         Assert.Contains(
             "ToolTip.Tip=\"Reemplazar la selección en la aplicación de origen (Ctrl+Shift+Enter)\"",
             main);
-        // Estado elástico y botones en una sola fila: con 600 px de ancho el texto
+        // Estado elástico y botones en una sola fila: con 640 px de ancho el texto
         // se recorta con elipsis en lugar de empujar los botones fuera de la barra.
         Assert.Contains("ColumnDefinitions=\"*,Auto\"", main);
         Assert.Contains("TextTrimming=\"CharacterEllipsis\"", main);
