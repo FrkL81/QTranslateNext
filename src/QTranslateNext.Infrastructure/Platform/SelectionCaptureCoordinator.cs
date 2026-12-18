@@ -18,6 +18,8 @@ public sealed class SelectionCaptureCoordinator
     private readonly ICaptureScheduler _scheduler;
     private readonly ISettingsService _settings;
     private readonly DoubleCopyState _doubleCopyState;
+    private readonly IForegroundWindowService _foreground;
+    private readonly TargetWindowState _targetWindow;
     private readonly IAppLogger _logger;
 
     public SelectionCaptureCoordinator(
@@ -26,13 +28,17 @@ public sealed class SelectionCaptureCoordinator
         ICaptureScheduler scheduler,
         ISettingsService settings,
         IAppLogger? logger = null,
-        DoubleCopyState? doubleCopyState = null)
+        DoubleCopyState? doubleCopyState = null,
+        IForegroundWindowService? foreground = null,
+        TargetWindowState? targetWindowState = null)
     {
         _clipboard = clipboard;
         _keyboard = keyboard;
         _scheduler = scheduler;
         _settings = settings;
         _doubleCopyState = doubleCopyState ?? new DoubleCopyState();
+        _foreground = foreground ?? new NoOpForegroundWindowService();
+        _targetWindow = targetWindowState ?? new TargetWindowState();
         _logger = logger ?? AppLog.Current;
     }
 
@@ -53,6 +59,10 @@ public sealed class SelectionCaptureCoordinator
             return null;
         }
 
+        // La aplicación de origen todavía tiene el foco: este es el HWND al que
+        // se pegará la traducción si el usuario pulsa Reemplazar después.
+        var targetHwnd = _foreground.GetForegroundWindow();
+
         if (kind == TriggerKind.DoubleCopy)
         {
             var doubleStopwatch = Stopwatch.StartNew();
@@ -70,6 +80,7 @@ public sealed class SelectionCaptureCoordinator
                 $"counterAfter={after} changed={doubleChanged} " +
                 $"result={LogSanitizer.DescribeText(doubleCaptured)} " +
                 $"elapsedMs={doubleStopwatch.ElapsedMilliseconds}");
+            TrackTargetWindow(targetHwnd, doubleCaptured, doubleStopwatch);
             return doubleCaptured;
         }
 
@@ -122,13 +133,46 @@ public sealed class SelectionCaptureCoordinator
             _logger.Info(
                 $"capture result method={method} {LogSanitizer.DescribeText(captured)} " +
                 $"elapsedMs={stopwatch.ElapsedMilliseconds}");
+            TrackTargetWindow(targetHwnd, captured, stopwatch);
             return captured;
         }
 
         _logger.Warn(
             $"capture no text method={method} fallback={preferences.UseClipboardFallback} " +
             $"elapsedMs={stopwatch.ElapsedMilliseconds}");
-        return preferences.UseClipboardFallback ? original : null;
+        var fallback = preferences.UseClipboardFallback ? original : null;
+        TrackTargetWindow(targetHwnd, fallback, stopwatch);
+        return fallback;
+    }
+
+    /// <summary>
+    /// Guarda el HWND externo solo cuando hubo texto y pertenece a otro proceso.
+    /// El log registra metadatos, nunca el contenido.
+    /// </summary>
+    private void TrackTargetWindow(IntPtr hwnd, string? captured, Stopwatch stopwatch)
+    {
+        var pid = hwnd == IntPtr.Zero ? 0 : _foreground.GetWindowProcessId(hwnd);
+        var external = !string.IsNullOrWhiteSpace(captured) &&
+                       hwnd != IntPtr.Zero &&
+                       _foreground.IsWindowValid(hwnd) &&
+                       pid != 0 &&
+                       pid != _foreground.CurrentProcessId;
+
+        if (external)
+        {
+            _targetWindow.Set(hwnd);
+            _logger.Info(
+                $"replacement target captured hwnd={hwnd.ToInt64()} pid={pid} " +
+                $"result={LogSanitizer.DescribeText(captured)} " +
+                $"elapsedMs={stopwatch.ElapsedMilliseconds}");
+            return;
+        }
+
+        _targetWindow.Clear();
+        _logger.Info(
+            $"replacement target cleared hwnd={hwnd.ToInt64()} pid={pid} " +
+            $"hasText={!string.IsNullOrWhiteSpace(captured)} " +
+            $"elapsedMs={stopwatch.ElapsedMilliseconds}");
     }
 
     private async Task<bool> WaitForModifiersReleasedAsync(CancellationToken cancellationToken)

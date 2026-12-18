@@ -25,4 +25,7 @@ public interface IKeyboardSimulator
     bool IsHeld(CaptureModifier modifier);
 
     void SendShortcut(CopyShortcut shortcut);
+
+    /// <summary>Pega el portapapeles con Ctrl+V usando códigos de escaneo.</summary>
+    void SendPaste();
 }

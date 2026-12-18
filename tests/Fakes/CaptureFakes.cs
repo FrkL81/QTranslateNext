@@ -61,6 +61,57 @@ public sealed class FakeKeyboard : IKeyboardSimulator
         Calls.Add(shortcut);
         OnShortcut?.Invoke(shortcut);
     }
+
+    public int PasteCalls { get; private set; }
+
+    public Action? OnPaste { get; set; }
+
+    public void SendPaste()
+    {
+        PasteCalls++;
+        OnPaste?.Invoke();
+    }
+}
+
+/// <summary>Ventana de origen simulada para las pruebas de reemplazo.</summary>
+public sealed class FakeForegroundWindow(IntPtr initial = default) : IForegroundWindowService
+{
+    public IntPtr Foreground { get; set; } = initial;
+
+    public HashSet<IntPtr> ValidWindows { get; } = [];
+
+    public Dictionary<IntPtr, uint> ProcessIds { get; } = [];
+
+    public List<IntPtr> FocusRequests { get; } = [];
+
+    public Func<IntPtr, bool>? OnSetForeground { get; set; }
+
+    public uint CurrentProcessId { get; set; } = 4242;
+
+    public int GetForegroundCalls { get; private set; }
+
+    public IntPtr GetForegroundWindow()
+    {
+        GetForegroundCalls++;
+        return Foreground;
+    }
+
+    public bool IsWindowValid(IntPtr hwnd) => hwnd != IntPtr.Zero && ValidWindows.Contains(hwnd);
+
+    public bool SetForegroundWindow(IntPtr hwnd)
+    {
+        FocusRequests.Add(hwnd);
+        if (OnSetForeground?.Invoke(hwnd) ?? true)
+        {
+            Foreground = hwnd;
+            return true;
+        }
+
+        return false;
+    }
+
+    public uint GetWindowProcessId(IntPtr hwnd)
+        => hwnd != IntPtr.Zero && ProcessIds.TryGetValue(hwnd, out var pid) ? pid : 0;
 }
 
 public sealed class FakeScheduler : ICaptureScheduler

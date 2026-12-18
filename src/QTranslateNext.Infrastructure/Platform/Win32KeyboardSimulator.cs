@@ -12,6 +12,7 @@ public sealed class Win32KeyboardSimulator : IKeyboardSimulator
     private const int VkShift = 0x10;
     private const int VkWin = 0x5B;
     private const int VkC = 0x43;
+    private const int VkV = 0x56;
     private const int VkInsert = 0x2D;
     private const uint KeyEventKeyUp = 0x0002;
     private const uint KeyEventExtended = 0x0001;
@@ -40,7 +41,13 @@ public sealed class Win32KeyboardSimulator : IKeyboardSimulator
             _ => throw new ArgumentOutOfRangeException(nameof(shortcut))
         };
 
-        var extended = shortcut == CopyShortcut.CtrlInsert ? KeyEventExtended : 0;
+        SendCtrlKey(key, shortcut == CopyShortcut.CtrlInsert ? KeyEventExtended : 0);
+    }
+
+    public void SendPaste() => SendCtrlKey(VkV, extended: 0);
+
+    private static void SendCtrlKey(int key, uint extended)
+    {
         var inputs = new[]
         {
             KeyInput(VkControl, keyUp: false, extended: 0),

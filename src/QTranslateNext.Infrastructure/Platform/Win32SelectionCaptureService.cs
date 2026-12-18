@@ -24,7 +24,8 @@ public sealed class Win32SelectionCaptureService : ISelectionCaptureService
             new TaskCaptureScheduler(),
             settings,
             logger,
-            doubleCopyState))
+            doubleCopyState,
+            new Win32ForegroundWindowService()))
     {
     }
 

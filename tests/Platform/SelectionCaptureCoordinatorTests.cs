@@ -6,6 +6,15 @@ namespace QTranslateNext.Tests.Platform;
 
 public sealed class SelectionCaptureCoordinatorTests
 {
+    private static FakeForegroundWindow ExternalForeground(out IntPtr hwnd)
+    {
+        hwnd = new IntPtr(1234);
+        var foreground = new FakeForegroundWindow(hwnd);
+        foreground.ValidWindows.Add(hwnd);
+        foreground.ProcessIds[hwnd] = 9999;
+        return foreground;
+    }
+
     [Fact]
     public async Task Waits_For_Modifiers_Then_Copies_And_Restores_Clipboard()
     {
@@ -126,6 +135,99 @@ public sealed class SelectionCaptureCoordinatorTests
         Assert.DoesNotContain("contenido anterior", result, StringComparison.Ordinal);
         Assert.Contains(logger.Lines, line => line.Contains("baseline=100", StringComparison.Ordinal));
         Assert.Contains(logger.Lines, line => line.Contains("changed=True", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task TranslateSelection_SavesExternalWindowBeforeShowingTranslator()
+    {
+        var clipboard = new FakeClipboard("portapapeles original");
+        var keyboard = new FakeKeyboard();
+        var foreground = ExternalForeground(out var hwnd);
+        var target = new TargetWindowState();
+        var logger = new RecordingLogger();
+        keyboard.OnShortcut = shortcut =>
+        {
+            if (shortcut == CopyShortcut.CtrlC)
+            {
+                clipboard.SetTextFromSource("texto seleccionado");
+            }
+        };
+
+        var coordinator = new SelectionCaptureCoordinator(
+            clipboard, keyboard, new FakeScheduler(), new FakeSettingsService(), logger,
+            foreground: foreground, targetWindowState: target);
+
+        var result = await coordinator.CaptureAsync(TriggerKind.TranslateSelection);
+
+        Assert.Equal("texto seleccionado", result);
+        Assert.Equal(hwnd, target.Current);
+        Assert.Contains(logger.Lines, line =>
+            line.Contains($"replacement target captured hwnd={hwnd.ToInt64()} pid=9999", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task DoubleCopy_SavesExternalWindowBeforeShowingTranslator()
+    {
+        var clipboard = new FakeClipboard("texto anterior");
+        clipboard.SetTextFromSource("texto copiado dos veces");
+        var foreground = ExternalForeground(out var hwnd);
+        var target = new TargetWindowState();
+        var doubleCopy = new DoubleCopyState();
+        doubleCopy.MarkTrigger(firstCounter: 100, triggerCounter: 101);
+
+        var coordinator = new SelectionCaptureCoordinator(
+            clipboard, new FakeKeyboard(), new FakeScheduler(), new FakeSettingsService(),
+            new RecordingLogger(), doubleCopy, foreground, target);
+
+        var result = await coordinator.CaptureAsync(TriggerKind.DoubleCopy);
+
+        Assert.Equal("texto copiado dos veces", result);
+        Assert.Equal(hwnd, target.Current);
+    }
+
+    [Fact]
+    public async Task Capture_ClearsTargetWhenNoTextWasObtained()
+    {
+        var foreground = ExternalForeground(out var hwnd);
+        var target = new TargetWindowState();
+        target.Set(hwnd);
+        var clipboard = new FakeClipboard(" texto antiguo ");
+
+        var coordinator = new SelectionCaptureCoordinator(
+            clipboard, new FakeKeyboard(), new FakeScheduler(), new FakeSettingsService(),
+            new RecordingLogger(), foreground: foreground, targetWindowState: target)
+        {
+            FirstCopyTimeout = TimeSpan.Zero,
+            SecondCopyTimeout = TimeSpan.Zero
+        };
+
+        Assert.Null(await coordinator.CaptureAsync(TriggerKind.TranslateSelection));
+        Assert.Equal(IntPtr.Zero, target.Current);
+    }
+
+    [Fact]
+    public async Task Capture_ClearsTargetWhenWindowBelongsToOwnProcess()
+    {
+        var clipboard = new FakeClipboard("original");
+        var keyboard = new FakeKeyboard();
+        var foreground = ExternalForeground(out var hwnd);
+        foreground.ProcessIds[hwnd] = foreground.CurrentProcessId;
+        var target = new TargetWindowState();
+        target.Set(hwnd);
+        keyboard.OnShortcut = shortcut =>
+        {
+            if (shortcut == CopyShortcut.CtrlC)
+            {
+                clipboard.SetTextFromSource("texto propio");
+            }
+        };
+
+        var coordinator = new SelectionCaptureCoordinator(
+            clipboard, keyboard, new FakeScheduler(), new FakeSettingsService(),
+            new RecordingLogger(), foreground: foreground, targetWindowState: target);
+
+        Assert.Equal("texto propio", await coordinator.CaptureAsync(TriggerKind.TranslateSelection));
+        Assert.Equal(IntPtr.Zero, target.Current);
     }
 
     [Fact]
