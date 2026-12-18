@@ -38,7 +38,7 @@ El perfil `PortableWinX64` genera **un único `.exe` dependiente del framework**
 dotnet publish src/QTranslateNext.App/QTranslateNext.App.csproj -c Release -p:PublishProfile=PortableWinX64
 ```
 
-El resultado es `publish/win-x64/QTranslateNext.App.exe` (104.608.010 bytes, ~99,76 MiB; `win-x64`, `PublishSingleFile`, sin DLLs ni PDBs al lado). El perfil `Properties/PublishProfiles/PortableWinX64.pubxml` fija `win-x64`, archivo único, bibliotecas nativas extraídas y sin `PublishTrimmed` (para no romper reflexión de Avalonia, Lingua o `System.Text.Json`). El SDK 10 no permite comprimir un *single-file* framework-dependent (`NETSDK1176`), así que la compresión se anula solo en este modo; el perfil conserva la preferencia para publicaciones autocontenidas. `publish/` está ignorado por git.
+El resultado es `publish/win-x64/QTranslateNext.App.exe` (104.615.690 bytes, ~99,77 MiB; `win-x64`, `PublishSingleFile`, sin DLLs ni PDBs al lado). El perfil `Properties/PublishProfiles/PortableWinX64.pubxml` fija `win-x64`, archivo único, bibliotecas nativas extraídas y sin `PublishTrimmed` (para no romper reflexión de Avalonia, Lingua o `System.Text.Json`). El SDK 10 no permite comprimir un *single-file* framework-dependent (`NETSDK1176`), así que la compresión se anula solo en este modo; el perfil conserva la preferencia para publicaciones autocontenidas. `publish/` está ignorado por git.
 
 Los modelos de Lingua se incrustan como recursos en la aplicación y se extraen la primera vez a `%TEMP%\QTranslateNext\LinguaModels`; por eso no hay una carpeta `Lingua` junto al `.exe`. Copia solo el `.exe` a otra máquina Windows x64 con .NET 10 Desktop y ejecútalo. Para probarlo sin endpoint: `$env:QTN_MOCK="1"; .\QTranslateNext.App.exe`.
 
@@ -75,6 +75,7 @@ Si el proveedor devuelve un error de clave, límite de uso o caída, la ventana 
 | `Ctrl+C` dos veces (≤ 500 ms) | Traduce el contenido del portapapeles |
 | `Ctrl+Alt+W` | Muestra/oculta la ventana (nuevo valor por defecto) |
 | `Ctrl+Enter` | Traducir ahora |
+| `Ctrl+Shift+Enter` | Reemplazar la selección en la aplicación de origen |
 | `Esc` | Cancela si está traduciendo; si no, oculta la ventana |
 | `Ctrl+Shift+C` | Copiar la traducción |
 | `Ctrl+L` | Foco en el texto de origen |
@@ -82,7 +83,9 @@ Si el proveedor devuelve un error de clave, límite de uso o caída, la ventana 
 
 Todos son configurables en **Ajustes → Atajos** (se admiten `F1` a `F12`). Los `settings.json` anteriores con `Ctrl+Alt+Space` se migran **una sola vez** a `Ctrl+Alt+W` al arrancar (el log registra `settings migrated schema=0->2`); cualquier otro atajo elegido por el usuario se respeta y, desde la versión 2 del esquema, incluso `Ctrl+Alt+Space` se conserva si lo vuelves a seleccionar. El botón **Restaurar por defecto** de esa pestaña devuelve `Ctrl+Alt+Q`, `Ctrl+Alt+W`, doble copia a 500 ms y portapapeles restaurado; aplica pulsando **Guardar**. La bandeja ofrece *Mostrar*, *Traducir portapapeles*, *Pausar atajos*, *Ajustes* y *Salir*. La captura ocurre **antes** de mostrar o activar la ventana, para que el foco siga en la aplicación de origen; espera a que se suelten los modificadores y usa `Ctrl+Insert` como segundo intento.
 
-La barra inferior incluye **Traducir** y **Limpiar**. Si llega un nuevo texto por atajo mientras traduce, se cancela la traducción anterior y se procesa el nuevo. **Limpiar** cancela, vacía origen/resultado/error y devuelve el foco al campo de origen. Redimensionar o mover la ventana ya no restablece el idioma, el perfil ni el proveedor elegidos.
+La barra inferior incluye **Traducir**, **Limpiar** y **Reemplazar**. Si llega un nuevo texto por atajo mientras traduce, se cancela la traducción anterior y se procesa el nuevo. **Limpiar** cancela, vacía origen/resultado/error, olvida la ventana de origen y devuelve el foco al campo de origen. Redimensionar o mover la ventana ya no restablece el idioma, el perfil ni el proveedor elegidos.
+
+**Reemplazar** (`Ctrl+Shift+Enter`) solo está habilitado cuando la traducción provino de una captura de selección (`Ctrl+Alt+Q` o doble copia), hay texto traducido y no hay traducción en curso. Al pulsarlo, la ventana se oculta, se devuelve el foco a la ventana de origen verificando que sigue existiendo y que realmente recuperó el foco, se pega la traducción con `Ctrl+V` simulado y se restaura el portapapeles original (si *Restaurar portapapeles* está activado). Si la ventana se cerró o no recupera el foco en ~300 ms, **no se pega nada** y la barra muestra *No se pudo reemplazar en la aplicación de origen*. *Traducir portapapeles* desde la bandeja no captura selección, así que desactiva el botón.
 
 ## Interfaz y temas
 
@@ -192,10 +195,11 @@ La dependencia apunta siempre hacia el Core (contracts §1). Sin telemetría; la
 35. **Tema Suave**: selecciona *Suave (intermedio)*, comprueba el cambio en caliente y que el log registra `theme applied mode=Soft variant=Soft`; reinicia y verifica que persiste. Alterna con **Oscuro** y confirma que el paso a negro profundo es evidente.
 36. **Migración de atajo**: arranca con un `settings.json` que tenga `Ctrl+Alt+Space`; debe cambiar a `Ctrl+Alt+W` una sola vez, con `settings migrated schema=0->2` en el log. Cambia el valor a mano, reinicia y comprueba que ya no se toca.
 37. **Restaurar atajos**: en *Ajustes → Atajos*, pulsa **Restaurar por defecto**, guarda y verifica los seis valores de fábrica.
-38. **Portable framework-dependent**: copia solo `publish/win-x64/QTranslateNext.App.exe` (104.608.010 bytes) a una carpeta vacía, arráncalo con `QTN_MOCK=1` y comprueba que abre, detecta idiomas y escribe logs sin DLLs ni PDBs al lado (necesita .NET 10 Desktop instalado).
+38. **Portable framework-dependent**: copia solo `publish/win-x64/QTranslateNext.App.exe` (104.615.690 bytes) a una carpeta vacía, arráncalo con `QTN_MOCK=1` y comprueba que abre, detecta idiomas y escribe logs sin DLLs ni PDBs al lado (necesita .NET 10 Desktop instalado).
 39. **Inicio minimizado real**: activa *Iniciar minimizada en la bandeja*, pon `"Maximized": true` en `settings.json` y reinicia. No debe aparecer ventana alguna; el log debe mostrar `startup mode=minimized-to-tray`.
 40. **Apertura tras inicio minimizado**: desde el estado anterior pulsa *Mostrar* en la bandeja, `Ctrl+Alt+W` y `Ctrl+Alt+Q`; la ventana debe abrirse a tamaño normal y en la ubicación configurada, sin geometría corrupta.
 41. **Cierre con `CloseToTray=false`**: desactiva *Cerrar a la bandeja*, cierra con **X** y comprueba que el proceso termina; reactívalo y comprueba que **X** solo oculta la ventana.
+42. **Reemplazar selección**: escribe texto en Bloc de notas, OpenOffice, Word o un campo editable del navegador, selecciónalo y pulsa `Ctrl+Alt+Q`; cuando termine la traducción, pulsa **Reemplazar** (o `Ctrl+Shift+Enter`). La ventana debe ocultarse, la selección debe quedar sustituida por la traducción y el portapapeles original debe conservarse. Repite cerrando la ventana de origen entre captura y reemplazo: no debe pegarse nada y debe aparecer el aviso.
 
 ## Límites conocidos
 
@@ -205,5 +209,6 @@ La dependencia apunta siempre hacia el Core (contracts §1). Sin telemetría; la
 - No hay editor visual de terminología ni de prompts en el MVP: se editan archivos a mano.
 - Sin OCR, sin sincronización entre dispositivos y sin alternativas/explicaciones de traducción (post-MVP).
 - La detección automática usa Lingua en modo de baja precisión; textos muy cortos pueden clasificarse con baja confianza. El par resuelto siempre queda visible en la barra de estado.
+- **Reemplazar** necesita que la selección siga vigente en un campo editable: no funciona en documentos de solo lectura ni si cambias de aplicación antes de pulsar. Las aplicaciones elevadas (administrador) pueden bloquear el `Ctrl+V` simulado por el aislamiento de integridad de Windows; usa un editor con el mismo nivel de privilegio.
 
-Detalle de ejecución, desviaciones y dependencias: `docs/reportes/reporte_001.md` (MVP), `docs/reportes/reporte_002.md`, `docs/reportes/reporte_003.md`, `docs/reportes/reporte_004.md`, `docs/reportes/reporte_005.md` y `docs/reportes/reporte_006.md` (correcciones).
+Detalle de ejecución, desviaciones y dependencias: `docs/reportes/reporte_001.md` (MVP), `docs/reportes/reporte_002.md`, `docs/reportes/reporte_003.md`, `docs/reportes/reporte_004.md`, `docs/reportes/reporte_005.md`, `docs/reportes/reporte_006.md` y `docs/reportes/reporte_007.md` (correcciones).
