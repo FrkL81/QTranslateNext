@@ -79,6 +79,28 @@ public class UiLayoutTests
     }
 
     [Fact]
+    public void AboutTab_IsLastAndUsesOnlyApprovedCredit()
+    {
+        var settings = ReadView("SettingsWindow.axaml");
+
+        Assert.Contains("<TabItem Header=\"Acerca de\">", settings);
+        Assert.True(
+            settings.IndexOf("Header=\"Acerca de\"", StringComparison.Ordinal) >
+            settings.IndexOf("Header=\"Datos\"", StringComparison.Ordinal),
+            "Acerca de debe ser la última pestaña.");
+        Assert.Contains("Source=\"{Binding LogoUri}\"", settings);
+        Assert.Contains("Width=\"72\" Height=\"72\"", settings);
+        Assert.Contains("StringFormat=Versión {0}", settings);
+        Assert.Contains("Creado por FrkL81", settings);
+        Assert.Contains("https://github.com/FrkL81", settings);
+        Assert.Contains("OpenGitHubCommand", settings);
+        Assert.Contains("sin telemetría", settings);
+        Assert.Equal(1, settings.Split("Creado por", StringSplitOptions.None).Length - 1);
+        Assert.DoesNotContain("Copilot", settings);
+        Assert.DoesNotContain("#", settings);
+    }
+
+    [Fact]
     public void ResolvedPairBadge_OnlyVisibleWhenThereIsAResolvedPair()
     {
         var settings = new FakeSettingsService();

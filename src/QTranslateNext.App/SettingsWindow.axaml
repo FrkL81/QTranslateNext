@@ -193,6 +193,32 @@
         </Border>
       </TabItem>
 
+      <TabItem Header="Acerca de">
+        <Border Background="{DynamicResource CardSurfaceBrush}"
+                BorderBrush="{DynamicResource SubtleBorderBrush}" BorderThickness="1"
+                CornerRadius="8" Padding="12" Margin="4">
+          <ScrollViewer>
+            <StackPanel Spacing="8" HorizontalAlignment="Center">
+              <Image Source="{Binding LogoUri}" Width="72" Height="72"
+                     HorizontalAlignment="Center" />
+              <TextBlock Text="QTranslateNext" FontSize="18" FontWeight="SemiBold"
+                         HorizontalAlignment="Center" />
+              <TextBlock Text="{Binding AppVersion, StringFormat=Versión {0}}"
+                         FontSize="12" HorizontalAlignment="Center"
+                         Foreground="{DynamicResource MutedTextBrush}" />
+              <TextBlock Text="Herramienta ágil de traducción de escritorio impulsada por modelos LLM compatibles con OpenAI. Local y sin telemetría."
+                         TextWrapping="Wrap" TextAlignment="Center" FontSize="12"
+                         Foreground="{DynamicResource MutedTextBrush}" />
+              <TextBlock Text="Creado por FrkL81" HorizontalAlignment="Center" />
+              <Button Content="https://github.com/FrkL81"
+                      Command="{Binding OpenGitHubCommand}"
+                      HorizontalAlignment="Center"
+                      ToolTip.Tip="Abrir https://github.com/FrkL81" />
+            </StackPanel>
+          </ScrollViewer>
+        </Border>
+      </TabItem>
+
     </TabControl>
   </DockPanel>
 </Window>

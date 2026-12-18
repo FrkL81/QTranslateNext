@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using System.Diagnostics;
+using System.Reflection;
 using System.Text;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -41,6 +42,11 @@ public partial class SettingsViewModel : ObservableObject
         _paths = paths;
         _logger = logger ?? AppLog.Current;
         _originalApiKey = secrets.Get(ApiKeySecretName);
+        var informationalVersion = GetType().Assembly
+            .GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion
+            ?? GetType().Assembly.GetName().Version?.ToString()
+            ?? "0.0.0";
+        AppVersion = informationalVersion.Split('+')[0];
 
         var current = settings.Current;
         Endpoint = current.Provider.Endpoint ?? string.Empty;
@@ -125,6 +131,14 @@ public partial class SettingsViewModel : ObservableObject
     public IReadOnlyList<WindowPlacement> Placements { get; } = Enum.GetValues<WindowPlacement>();
 
     public ObservableCollection<string> AvailableModels { get; } = [];
+
+    public string AppVersion { get; }
+
+    public string AuthorHandle => "FrkL81";
+
+    public string GitHubUrl => "https://github.com/FrkL81";
+
+    public string LogoUri => AppIcons.PngUri;
 
     public string DataFolder => _paths.Root;
 
@@ -374,6 +388,20 @@ public partial class SettingsViewModel : ObservableObject
         if (OperatingSystem.IsWindows())
         {
             Process.Start("explorer.exe", LogsFolder);
+        }
+    }
+
+    [RelayCommand]
+    private void OpenGitHub()
+    {
+        try
+        {
+            Process.Start(new ProcessStartInfo(GitHubUrl) { UseShellExecute = true });
+        }
+        catch (Exception exception)
+        {
+            _logger.Warn($"open github failed: {exception.Message}");
+            ConnectionMessage = "No se pudo abrir el enlace en el navegador.";
         }
     }
 }
