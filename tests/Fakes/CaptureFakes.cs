@@ -17,6 +17,8 @@ public sealed class FakeClipboard : IClipboardService
 
     public List<string> Calls { get; } = [];
 
+    public string? Text => _text;
+
     public Task<string?> ReadTextAsync(CancellationToken cancellationToken = default)
     {
         Calls.Add("read");

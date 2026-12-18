@@ -17,6 +17,8 @@ public sealed class Win32SelectionCaptureService : ISelectionCaptureService
         IClipboardService clipboard,
         ISettingsService settings,
         DoubleCopyState doubleCopyState,
+        IForegroundWindowService foreground,
+        TargetWindowState targetWindow,
         IAppLogger? logger = null)
         : this(new SelectionCaptureCoordinator(
             clipboard,
@@ -25,7 +27,8 @@ public sealed class Win32SelectionCaptureService : ISelectionCaptureService
             settings,
             logger,
             doubleCopyState,
-            new Win32ForegroundWindowService()))
+            foreground,
+            targetWindow))
     {
     }
 
