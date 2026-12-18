@@ -96,6 +96,11 @@
               <CheckBox Content="Siempre encima" IsChecked="{Binding AlwaysOnTop}" />
               <TextBlock Text="Posición al aparecer" />
               <ComboBox ItemsSource="{Binding Placements}" SelectedItem="{Binding Placement}" />
+              <CheckBox Content="Recordar tamaño y posición de la ventana al reiniciar"
+                        IsChecked="{Binding RememberWindowSize}" />
+              <TextBlock Text="Sin esta opción, el tamaño y la posición se conservan solo durante la sesión actual; al reiniciar se vuelve a 600 × 360."
+                         TextWrapping="Wrap" FontSize="11"
+                         Foreground="{DynamicResource MutedTextBrush}" />
             </StackPanel>
           </ScrollViewer>
         </Border>

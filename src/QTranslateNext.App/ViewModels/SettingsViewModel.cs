@@ -60,6 +60,7 @@ public partial class SettingsViewModel : ObservableObject
         AlwaysOnTop = current.Ui.AlwaysOnTop;
         Placement = current.Ui.Placement;
         AutoCopyResult = current.Ui.AutoCopyResult;
+        RememberWindowSize = current.Ui.RememberWindowSize;
         TranslateSelectionHotkey = current.Hotkeys.TranslateSelection;
         ToggleWindowHotkey = current.Hotkeys.ToggleWindow;
         DoubleCopyEnabled = current.Hotkeys.DoubleCopyEnabled;
@@ -90,6 +91,7 @@ public partial class SettingsViewModel : ObservableObject
     [ObservableProperty] private bool alwaysOnTop;
     [ObservableProperty] private WindowPlacement placement;
     [ObservableProperty] private bool autoCopyResult;
+    [ObservableProperty] private bool rememberWindowSize;
     [ObservableProperty] private string translateSelectionHotkey = "Ctrl+Alt+Q";
     [ObservableProperty] private string toggleWindowHotkey = "Ctrl+Alt+W";
     [ObservableProperty] private bool doubleCopyEnabled;
@@ -163,7 +165,8 @@ public partial class SettingsViewModel : ObservableObject
                 StartMinimized = StartMinimized,
                 AlwaysOnTop = AlwaysOnTop,
                 Placement = Placement,
-                AutoCopyResult = AutoCopyResult
+                AutoCopyResult = AutoCopyResult,
+                RememberWindowSize = RememberWindowSize
             },
             Storage = new StorageSettings(SaveTranslations, MaxEntries),
             Errors = new ErrorSettings(

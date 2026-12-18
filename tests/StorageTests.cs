@@ -211,6 +211,17 @@ public class StorageTests
     }
 
     [Fact]
+    public void LegacySettingsWithoutRememberWindowSize_DefaultToFalse()
+    {
+        var node = JsonNode.Parse(JsonSerializer.Serialize(Defaults.CreateAppSettings()))!.AsObject();
+        node["Ui"]!.AsObject().Remove("RememberWindowSize");
+
+        var loaded = JsonSerializer.Deserialize<AppSettings>(node.ToJsonString())!;
+
+        Assert.False(loaded.Ui.RememberWindowSize);
+    }
+
+    [Fact]
     public async Task JsonSettingsService_MigratesLegacyToggleHotkeyOnce()
     {
         var root = NewTempDirectory();

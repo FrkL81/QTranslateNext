@@ -170,7 +170,9 @@ public record UiSettings(
     bool AlwaysOnTop,
     WindowPlacement Placement,
     bool AutoCopyResult,
-    WindowState Window);
+    WindowState Window,
+    // false = tamaño por sesión; true = persistir geometría entre reinicios.
+    bool RememberWindowSize = false);
 
 /// <summary>Retención de historial y caché.</summary>
 public record StorageSettings(bool SaveTranslations, int MaxEntries);

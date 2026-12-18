@@ -17,6 +17,7 @@ public partial class MainWindow : Window
     private readonly ISettingsService _settings;
     private bool _compact;
     private bool _maximizedThisSession;
+    private PixelPoint? _sessionLastPosition;
     private CancellationTokenSource? _saveDebounce;
 
     public MainWindow(MainWindowViewModel viewModel, ISettingsService settings)
@@ -28,14 +29,16 @@ public partial class MainWindow : Window
         _settings = settings;
         DataContext = viewModel;
 
-        var state = settings.Current.Ui.Window;
-        Width = state.Width;
-        Height = state.Height;
+        var ui = settings.Current.Ui;
+        var plan = WindowGeometryPolicy.For(ui, ui.Window);
+        Width = plan.Width;
+        Height = plan.Height;
 
-        if (state.X is { } x && state.Y is { } y)
+        if (plan.RestorePosition && ui.Window.X is { } x && ui.Window.Y is { } y)
         {
             WindowStartupLocation = WindowStartupLocation.Manual;
             Position = new PixelPoint(x, y);
+            _sessionLastPosition = Position;
         }
         else
         {
@@ -44,7 +47,7 @@ public partial class MainWindow : Window
 
         // Con inicio minimizado no se impone el Maximized heredado del settings.json:
         // la primera apertura explícita debe mostrarse con tamaño normal.
-        if (state.Maximized && !settings.Current.Ui.StartMinimized)
+        if (plan.RestoreMaximized)
         {
             WindowState = AvaloniaWindowState.Maximized;
             _maximizedThisSession = true;
@@ -56,7 +59,15 @@ public partial class MainWindow : Window
             SaveWindowState();
         };
         LayoutUpdated += (_, _) => UpdateLayoutMode();
-        PositionChanged += (_, _) => SaveWindowState();
+        PositionChanged += (_, _) =>
+        {
+            if (IsVisible && WindowState != AvaloniaWindowState.Minimized)
+            {
+                _sessionLastPosition = Position;
+            }
+
+            SaveWindowState();
+        };
         Closing += (_, _) => SaveWindowState(immediate: true);
         KeyDown += OnKeyDown;
 
@@ -135,13 +146,16 @@ public partial class MainWindow : Window
         var cursor = CursorPosition.Get();
         var screen = Screens.ScreenFromPoint(new PixelPoint(cursor.X, cursor.Y)) ?? Screens.Primary;
         var area = screen?.WorkingArea ?? new PixelRect(0, 0, 1920, 1080);
-        var windowState = _settings.Current.Ui.Window;
-        var last = windowState.X is { } x && windowState.Y is { } y
-            ? new ScreenPoint(x, y)
-            : (ScreenPoint?)null;
+        var ui = _settings.Current.Ui;
+        var last = WindowGeometryPolicy.ResolveLastPosition(
+            ui.RememberWindowSize,
+            ui.Window,
+            _sessionLastPosition is { } session
+                ? new ScreenPoint(session.X, session.Y)
+                : null);
 
         var position = WindowPlacementCalculator.Calculate(
-            _settings.Current.Ui.Placement,
+            ui.Placement,
             new ScreenRect(area.X, area.Y, area.Width, area.Height),
             Bounds.Width > 0 ? Bounds.Width : Width,
             Bounds.Height > 0 ? Bounds.Height : Height,
@@ -192,6 +206,20 @@ public partial class MainWindow : Window
             maximized ? null : Position.X,
             maximized ? null : Position.Y,
             maximized);
+
+        if (WindowGeometryPolicy.StateToPersist(_settings.Current.Ui.RememberWindowSize, state) is null)
+        {
+            // Tamaño/posición solo para esta sesión: no tocar settings.json.
+            if (!maximized)
+            {
+                _sessionLastPosition = new PixelPoint(state.X ?? Position.X, state.Y ?? Position.Y);
+            }
+
+            _saveDebounce?.Cancel();
+            _saveDebounce?.Dispose();
+            _saveDebounce = null;
+            return;
+        }
 
         _saveDebounce?.Cancel();
         _saveDebounce?.Dispose();

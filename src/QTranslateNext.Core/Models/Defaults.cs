@@ -22,7 +22,8 @@ public static class Defaults
         new UiSettings(
             ThemeMode.Dark, true, true, false, false, false,
             WindowPlacement.NearCursor, false,
-            new WindowState(WindowWidth, WindowHeight, null, null, false)),
+            new WindowState(WindowWidth, WindowHeight, null, null, false),
+            RememberWindowSize: false),
         new StorageSettings(true, 10000),
         new ErrorSettings(true, 30, null, 8000),
         DefaultProfile,
