@@ -237,11 +237,95 @@ public class MainWindowViewModelTests
         Assert.Equal("ja", history.LanguageFilter);
     }
 
+    [Fact]
+    public async Task CanReplaceNow_RequiresCapturedTargetAndFinishedTranslation()
+    {
+        var settings = new FakeSettingsService();
+        var replacement = new FakeTextReplacementService { CanReplace = true };
+        var viewModel = CreateViewModel(
+            settings,
+            new ResolvingOrchestrator(new LanguageResolver(new FakeLanguageDetector("en"), settings)),
+            replacement: replacement);
+
+        // Manual translation does not capture an external window.
+        viewModel.SourceText = "Hola";
+        await viewModel.TranslateCommand.ExecuteAsync(null);
+        Assert.False(viewModel.CanReplaceNow);
+
+        // External capture records the target before translating.
+        await viewModel.SetSourceAndTranslate("Hello");
+        Assert.True(viewModel.HasReplacementTarget);
+        Assert.True(viewModel.CanReplaceNow);
+    }
+
+    [Fact]
+    public async Task ClearCommand_DisablesReplacementAndClearsTarget()
+    {
+        var settings = new FakeSettingsService();
+        var replacement = new FakeTextReplacementService { CanReplace = true };
+        var viewModel = CreateViewModel(
+            settings,
+            new ResolvingOrchestrator(new LanguageResolver(new FakeLanguageDetector("en"), settings)),
+            replacement: replacement);
+
+        await viewModel.SetSourceAndTranslate("Hello");
+        Assert.True(viewModel.CanReplaceNow);
+
+        await viewModel.ClearCommand.ExecuteAsync(null);
+
+        Assert.False(viewModel.HasReplacementTarget);
+        Assert.False(viewModel.CanReplaceNow);
+        Assert.Equal(1, replacement.ClearCalls);
+    }
+
+    [Fact]
+    public async Task ReplaceCommand_HidesWindowAndClearsTargetOnSuccess()
+    {
+        var settings = new FakeSettingsService();
+        var replacement = new FakeTextReplacementService { CanReplace = true };
+        var viewModel = CreateViewModel(
+            settings,
+            new ResolvingOrchestrator(new LanguageResolver(new FakeLanguageDetector("en"), settings)),
+            replacement: replacement);
+        await viewModel.SetSourceAndTranslate("Hello");
+        var hides = 0;
+        viewModel.HideWindowRequested += (_, _) => hides++;
+
+        await viewModel.ReplaceCommand.ExecuteAsync(null);
+
+        Assert.Equal(["Traducción"], replacement.ReplacedTexts);
+        Assert.NotNull(replacement.LastHideCallback);
+        replacement.LastHideCallback!();
+        Assert.Equal(1, hides);
+        Assert.Equal("Texto reemplazado", viewModel.StatusText);
+        Assert.False(viewModel.HasReplacementTarget);
+        Assert.False(viewModel.CanReplaceNow);
+    }
+
+    [Fact]
+    public async Task ReplaceCommand_KeepsTargetAndShowsWarningOnFailure()
+    {
+        var settings = new FakeSettingsService();
+        var replacement = new FakeTextReplacementService { CanReplace = true, Result = false };
+        var viewModel = CreateViewModel(
+            settings,
+            new ResolvingOrchestrator(new LanguageResolver(new FakeLanguageDetector("en"), settings)),
+            replacement: replacement);
+        await viewModel.SetSourceAndTranslate("Hello");
+
+        await viewModel.ReplaceCommand.ExecuteAsync(null);
+
+        Assert.Equal("No se pudo reemplazar en la aplicación de origen", viewModel.StatusText);
+        Assert.True(viewModel.HasReplacementTarget);
+        Assert.True(viewModel.CanReplaceNow);
+    }
+
     private static MainWindowViewModel CreateViewModel(
         FakeSettingsService settings,
         ITranslationOrchestrator orchestrator,
         ILanguageDetector? detector = null,
-        IAppLogger? logger = null)
+        IAppLogger? logger = null,
+        ITextReplacementService? replacement = null)
     {
         var history = new HistoryViewModel(new InMemoryHistory(), new InMemoryCache(), settings);
         return new MainWindowViewModel(
@@ -250,7 +334,8 @@ public class MainWindowViewModelTests
             new FakeClipboard(),
             history,
             detector ?? new FakeLanguageDetector("en"),
-            logger ?? new RecordingLogger());
+            logger ?? new RecordingLogger(),
+            replacement);
     }
 
     private sealed class DelegateDetector(Func<string, LanguageDetection> detect) : ILanguageDetector

@@ -59,6 +59,26 @@ public class UiLayoutTests
     }
 
     [Fact]
+    public void BottomBar_IncludesReplaceButtonAndKeyboardShortcut()
+    {
+        var main = ReadView("MainWindow.axaml");
+
+        Assert.Contains(
+            "<KeyBinding Gesture=\"Ctrl+Shift+Enter\" Command=\"{Binding ReplaceCommand}\" />",
+            main);
+        Assert.Contains("Content=\"Reemplazar\"", main);
+        Assert.Contains("IsEnabled=\"{Binding CanReplaceNow}\"", main);
+        Assert.Contains(
+            "ToolTip.Tip=\"Reemplazar la selección en la aplicación de origen (Ctrl+Shift+Enter)\"",
+            main);
+        // Estado elástico y botones en una sola fila: con 600 px de ancho el texto
+        // se recorta con elipsis en lugar de empujar los botones fuera de la barra.
+        Assert.Contains("ColumnDefinitions=\"*,Auto\"", main);
+        Assert.Contains("TextTrimming=\"CharacterEllipsis\"", main);
+        Assert.Contains("Orientation=\"Horizontal\" Spacing=\"6\"", main);
+    }
+
+    [Fact]
     public void ResolvedPairBadge_OnlyVisibleWhenThereIsAResolvedPair()
     {
         var settings = new FakeSettingsService();

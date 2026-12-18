@@ -109,6 +109,7 @@ public partial class App : Application
             errorViewModel = viewModel;
             viewModel.IsPinned = settings.Current.Ui.AlwaysOnTop;
             viewModel.OpenSettingsRequested += (_, _) => OpenSettings(window);
+            viewModel.HideWindowRequested += (_, _) => window.Hide();
 
             var hotkeys = Services.GetRequiredService<IHotkeyService>();
             hotkeys.Triggered += (_, kind) =>
@@ -290,6 +291,8 @@ public partial class App : Application
             var text = await clipboard.ReadTextAsync();
             if (!string.IsNullOrWhiteSpace(text))
             {
+                // El portapapeles no captura una selección de ventana externa.
+                Services.GetRequiredService<ITextReplacementService>().ClearTarget();
                 window.ShowAtPreferredLocation();
                 window.Activate();
                 await viewModel.SetSourceAndTranslate(text);

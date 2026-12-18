@@ -8,6 +8,7 @@
 
   <Window.KeyBindings>
     <KeyBinding Gesture="Ctrl+Enter" Command="{Binding TranslateCommand}" />
+    <KeyBinding Gesture="Ctrl+Shift+Enter" Command="{Binding ReplaceCommand}" />
     <KeyBinding Gesture="Ctrl+Shift+C" Command="{Binding CopyCommand}" />
     <KeyBinding Gesture="Ctrl+Shift+S" Command="{Binding SwapLanguagesCommand}" />
   </Window.KeyBindings>
@@ -80,6 +81,9 @@
           <Button Content="Limpiar" Command="{Binding ClearCommand}"
                   ToolTip.Tip="Limpiar origen y traducción" />
           <Button Content="Historial" Command="{Binding ToggleHistoryCommand}" />
+          <Button Content="Reemplazar" Command="{Binding ReplaceCommand}"
+                  IsEnabled="{Binding CanReplaceNow}"
+                  ToolTip.Tip="Reemplazar la selección en la aplicación de origen (Ctrl+Shift+Enter)" />
           <Button Content="Copiar" Command="{Binding CopyCommand}" />
           <Button Content="Cancelar" Command="{Binding CancelCommand}"
                   IsVisible="{Binding IsBusy}" />

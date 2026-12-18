@@ -15,6 +15,7 @@ public partial class MainWindowViewModel : ObservableObject
     private readonly ITranslationOrchestrator _orchestrator;
     private readonly ISettingsService _settings;
     private readonly IClipboardService _clipboard;
+    private readonly ITextReplacementService _replacement;
     private readonly ILanguageDetector _detector;
     private readonly IAppLogger _logger;
     private readonly object _translationSync = new();
@@ -31,11 +32,13 @@ public partial class MainWindowViewModel : ObservableObject
         IClipboardService clipboard,
         HistoryViewModel history,
         ILanguageDetector? detector = null,
-        IAppLogger? logger = null)
+        IAppLogger? logger = null,
+        ITextReplacementService? replacement = null)
     {
         _orchestrator = orchestrator;
         _settings = settings;
         _clipboard = clipboard;
+        _replacement = replacement ?? new NoOpTextReplacementService();
         _detector = detector ?? new LinguaLanguageDetector(settings);
         _logger = logger ?? AppLog.Current;
         History = history;
@@ -90,6 +93,11 @@ public partial class MainWindowViewModel : ObservableObject
     [ObservableProperty] private bool isHistoryVisible;
     [ObservableProperty] private string resolvedLanguagePair = string.Empty;
     [ObservableProperty] private bool hasResolvedLanguagePair;
+    [ObservableProperty] private bool hasReplacementTarget;
+
+    /// <summary>El botón Reemplazar solo opera con destino capturado, traducción lista y sin trabajo en curso.</summary>
+    public bool CanReplaceNow
+        => HasReplacementTarget && !IsBusy && !string.IsNullOrEmpty(TranslatedText);
 
     public HistoryViewModel History { get; }
 
@@ -105,6 +113,9 @@ public partial class MainWindowViewModel : ObservableObject
 
     /// <summary>Pide a la ventana que devuelva el foco al campo de origen.</summary>
     public event EventHandler? FocusSourceRequested;
+
+    /// <summary>Pide a la ventana que se oculte tras reemplazar la selección.</summary>
+    public event EventHandler? HideWindowRequested;
 
     [RelayCommand]
     private Task TranslateAsync() => StartTranslationAsync(SourceText);
@@ -267,6 +278,8 @@ public partial class MainWindowViewModel : ObservableObject
             await previous.ConfigureAwait(false);
         }
 
+        _replacement.ClearTarget();
+        HasReplacementTarget = false;
         SourceText = string.Empty;
         TranslatedText = string.Empty;
         HasError = false;
@@ -283,6 +296,44 @@ public partial class MainWindowViewModel : ObservableObject
         if (!string.IsNullOrEmpty(TranslatedText))
         {
             await _clipboard.WriteTextAsync(TranslatedText);
+        }
+    }
+
+    [RelayCommand]
+    private async Task ReplaceAsync()
+    {
+        if (!CanReplaceNow)
+        {
+            return;
+        }
+
+        IsBusy = true;
+        try
+        {
+            var replaced = await _replacement.ReplaceAsync(
+                TranslatedText,
+                () => UiThread.Post(() => HideWindowRequested?.Invoke(this, EventArgs.Empty)));
+
+            if (replaced)
+            {
+                HasReplacementTarget = false;
+                StatusText = "Texto reemplazado";
+            }
+            else
+            {
+                HasReplacementTarget = _replacement.CanReplace;
+                StatusText = "No se pudo reemplazar en la aplicación de origen";
+            }
+        }
+        catch (Exception exception)
+        {
+            HasReplacementTarget = _replacement.CanReplace;
+            StatusText = "No se pudo reemplazar en la aplicación de origen";
+            _logger.Warn($"replace failed unexpectedly: {exception.Message}");
+        }
+        finally
+        {
+            IsBusy = false;
         }
     }
 
@@ -325,6 +376,7 @@ public partial class MainWindowViewModel : ObservableObject
         SourceText = text;
         SourceLanguage = "auto";
         TargetLanguage = "auto";
+        HasReplacementTarget = _replacement.CanReplace;
         return StartTranslationAsync(text);
     }
 
@@ -345,6 +397,15 @@ public partial class MainWindowViewModel : ObservableObject
 
     partial void OnResolvedLanguagePairChanged(string value)
         => HasResolvedLanguagePair = !string.IsNullOrWhiteSpace(value);
+
+    partial void OnHasReplacementTargetChanged(bool value)
+        => OnPropertyChanged(nameof(CanReplaceNow));
+
+    partial void OnIsBusyChanged(bool value)
+        => OnPropertyChanged(nameof(CanReplaceNow));
+
+    partial void OnTranslatedTextChanged(string value)
+        => OnPropertyChanged(nameof(CanReplaceNow));
 
     private static bool IsAuto(string? language)
         => string.Equals(language, "auto", StringComparison.OrdinalIgnoreCase);
@@ -419,4 +480,20 @@ public partial class MainWindowViewModel : ObservableObject
         TranslationErrorKind.Cancelled => "Traducción cancelada.",
         _ => exception.Message
     };
+
+    /// <summary>Servicio inerte para construcciones de pruebas sin captura externa.</summary>
+    private sealed class NoOpTextReplacementService : ITextReplacementService
+    {
+        public bool CanReplace => false;
+
+        public void ClearTarget()
+        {
+        }
+
+        public Task<bool> ReplaceAsync(
+            string text,
+            Action? hideTranslatorWindow = null,
+            CancellationToken cancellationToken = default)
+            => Task.FromResult(false);
+    }
 }

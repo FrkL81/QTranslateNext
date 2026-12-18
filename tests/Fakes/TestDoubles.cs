@@ -30,6 +30,35 @@ public sealed class FakeSettingsService : ISettingsService
         };
 }
 
+public sealed class FakeTextReplacementService : ITextReplacementService
+{
+    public bool CanReplace { get; set; }
+
+    public bool Result { get; set; } = true;
+
+    public int ClearCalls { get; private set; }
+
+    public List<string> ReplacedTexts { get; } = [];
+
+    public Action? LastHideCallback { get; private set; }
+
+    public void ClearTarget()
+    {
+        ClearCalls++;
+        CanReplace = false;
+    }
+
+    public Task<bool> ReplaceAsync(
+        string text,
+        Action? hideTranslatorWindow = null,
+        CancellationToken cancellationToken = default)
+    {
+        ReplacedTexts.Add(text);
+        LastHideCallback = hideTranslatorWindow;
+        return Task.FromResult(Result);
+    }
+}
+
 public sealed class InMemoryTerminologyRepository : ITerminologyRepository
 {
     public List<TermEntry> Entries { get; set; } = [];
