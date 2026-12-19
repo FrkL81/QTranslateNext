@@ -86,7 +86,7 @@ public class MainWindowViewModelTests
         {
             Ui = settings.Current.Ui with
             {
-                Window = new CoreWindowState(600, 400, 10, 20, false)
+                Window = new CoreWindowState(640, 400, 10, 20, false)
             }
         };
         await settings.SaveAsync(geometryOnly);
