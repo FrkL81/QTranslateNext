@@ -52,6 +52,22 @@ dotnet publish src/QTranslateNext.App/QTranslateNext.App.csproj -c Release -p:Pu
 dotnet publish src/QTranslateNext.App/QTranslateNext.App.csproj -c Release -p:PublishProfile=PortableWinX64 --self-contained true -p:EnableCompressionInSingleFile=true
 ```
 
+### Generación automatizada de releases
+
+Para producir las tres variantes `win-x64` en `Release` con un solo comando:
+
+```powershell
+dotnet run build_QtranslateNext.cs
+```
+
+El script lee `<Version>` desde `Directory.Build.props`, ejecuta `dotnet test -c Release` antes de publicar (salvo `--skip-tests`), limpia `publish/releases/v{version}/` y genera:
+
+- `QTranslateNext-v{version}-win-x64-self-contained-singlefile.zip`: un único `.exe` autocontenido y comprimido; no requiere .NET instalado.
+- `QTranslateNext-v{version}-win-x64-dotnet10-singlefile.zip`: un único `.exe` dependiente de .NET 10 Desktop.
+- `QTranslateNext-v{version}-win-x64-dotnet10-portable.zip`: contenido portable con `QTranslateNext.App.exe`, DLLs y recursos; requiere .NET 10 Desktop.
+
+Además escribe `SHA256SUMS.txt` con los hashes SHA-256 de los tres `.zip` y muestra una tabla resumen. Opciones disponibles: `--skip-tests`, `--out <carpeta>` y `--variant <all|self-contained|dotnet-single|dotnet-portable>`.
+
 ---
 
 ## Arquitectura
