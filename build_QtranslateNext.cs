@@ -109,9 +109,9 @@ foreach (var variant in variants)
 }
 
 var sumsPath = Path.Combine(outputRoot, "SHA256SUMS.txt");
-File.WriteAllLines(
+File.WriteAllText(
     sumsPath,
-    artifacts.Select(a => $"{a.Sha256}  {a.FileName}"));
+    string.Join('\n', artifacts.Select(a => $"{a.Sha256}  {a.FileName}")) + '\n');
 
 Console.WriteLine();
 Console.WriteLine($"{"Variante",-34} {"Bytes",14} {"MiB",10}  SHA256");

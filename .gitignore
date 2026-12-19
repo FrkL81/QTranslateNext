@@ -1,6 +1,11 @@
 # Documentación de proyecto (fuente de verdad, NO se versiona según orden_001.md)
 docs/
 
+# Carpetas internas y temporales (nunca se versionan)
+.workbuddy-ai/
+_Temporal/
+artifacts/
+
 # Compilación
 bin/
 obj/
@@ -23,7 +28,6 @@ bld/
 # Visual Studio / Rider / IDE
 .vs/
 .idea/
-.workbuddy-ai/
 *.suo
 *.user
 *.userosscache
@@ -51,6 +55,11 @@ coverage*.xml
 # Secretos y secretos locales
 *.pfx
 *.snk
+*.key
+*.pem
+*.token
+*.secret
+secrets.dat
 appsettings.Development.json
 appsettings.Local.json
 .env
