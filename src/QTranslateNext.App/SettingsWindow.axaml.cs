@@ -10,6 +10,7 @@ public partial class SettingsWindow : Window
         InitializeComponent();
         Icon = AppIcons.CreateWindowIcon();
         DataContext = viewModel;
+        Closing += (_, _) => viewModel.RevertIfNotSaved();
         viewModel.Closed += (_, _) => Close();
     }
 }

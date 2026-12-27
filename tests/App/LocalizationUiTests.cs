@@ -115,7 +115,8 @@ public class LocalizationUiTests
 
             Assert.Equal("fr", loc.CurrentLanguage);
             Assert.Equal("fr", viewModel.SelectedUiLanguage);
-            Assert.Equal("fr", settings.Current.Ui.UiLanguage);
+            // La traducción de UI es solo una previsualización hasta pulsar Guardar.
+            Assert.Null(settings.Current.Ui.UiLanguage);
             Assert.True(viewModel.HasUiOverride);
             Assert.Contains("fr", viewModel.UiLanguages);
             Assert.Contains("Interface translated to fr", viewModel.UiTranslationMessage);
@@ -129,6 +130,128 @@ public class LocalizationUiTests
         {
             Directory.Delete(root, recursive: true);
         }
+    }
+
+    [Fact]
+    public async Task TranslateUi_ThenCancel_RevertsPreviewWithoutPersistingOrReactivatingOnReopen()
+    {
+        var root = NewTempDirectory();
+        try
+        {
+            var (paths, loc, settings, provider, _) = CreateUiTranslationFixture(root);
+            var viewModel = new SettingsViewModel(
+                settings, new FakeSecretStore(), new MockProviderRegistry(provider),
+                paths, localization: loc,
+                uiTranslationService: new LlmUiTranslationService(
+                    new MockProviderRegistry(provider), settings, loc, paths, new RecordingLoggerStub()));
+
+            viewModel.UiTranslationTarget = "fr";
+            await viewModel.TranslateUiCommand.ExecuteAsync(null);
+
+            Assert.Equal("fr", loc.CurrentLanguage);
+            Assert.Equal("fr", viewModel.SelectedUiLanguage);
+            Assert.Null(settings.Current.Ui.UiLanguage);
+            var jsonFile = Path.Combine(paths.LocalesDirectory, "fr.json");
+            Assert.True(File.Exists(jsonFile));
+
+            viewModel.CancelCommand.Execute(null);
+
+            Assert.Equal("es", loc.CurrentLanguage);
+            Assert.Null(settings.Current.Ui.UiLanguage);
+            Assert.True(File.Exists(jsonFile), "el JSON generado debe conservarse en disco");
+
+            // Reabrir Ajustes no debe reactivar el idioma cancelado.
+            var reopened = new SettingsViewModel(
+                settings, new FakeSecretStore(), new MockProviderRegistry(provider),
+                paths, localization: loc);
+            Assert.Equal("es", loc.CurrentLanguage);
+            Assert.Equal("es", reopened.SelectedUiLanguage);
+            Assert.Contains("fr", reopened.UiLanguages);
+            reopened.CancelCommand.Execute(null);
+            Assert.Equal("es", loc.CurrentLanguage);
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    [Fact]
+    public async Task TranslateUi_ThenRevertIfNotSaved_RevertsPreviewLikeClosingWithX()
+    {
+        var root = NewTempDirectory();
+        try
+        {
+            var (paths, loc, settings, provider, _) = CreateUiTranslationFixture(root);
+            var viewModel = new SettingsViewModel(
+                settings, new FakeSecretStore(), new MockProviderRegistry(provider),
+                paths, localization: loc,
+                uiTranslationService: new LlmUiTranslationService(
+                    new MockProviderRegistry(provider), settings, loc, paths, new RecordingLoggerStub()));
+
+            viewModel.UiTranslationTarget = "fr";
+            await viewModel.TranslateUiCommand.ExecuteAsync(null);
+
+            Assert.Equal("fr", loc.CurrentLanguage);
+            Assert.Null(settings.Current.Ui.UiLanguage);
+
+            viewModel.RevertIfNotSaved();
+
+            Assert.Equal("es", loc.CurrentLanguage);
+            Assert.Null(settings.Current.Ui.UiLanguage);
+            Assert.True(File.Exists(Path.Combine(paths.LocalesDirectory, "fr.json")));
+            // Revertir dos veces (Cancel + Closing) es idempotente.
+            viewModel.RevertIfNotSaved();
+            Assert.Equal("es", loc.CurrentLanguage);
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    [Fact]
+    public async Task TranslateUi_ThenSaveAndClose_PersistsUiLanguageAndKeepsItOnReopen()
+    {
+        var root = NewTempDirectory();
+        try
+        {
+            var (paths, loc, settings, provider, _) = CreateUiTranslationFixture(root);
+            var viewModel = new SettingsViewModel(
+                settings, new FakeSecretStore(), new MockProviderRegistry(provider),
+                paths, localization: loc,
+                uiTranslationService: new LlmUiTranslationService(
+                    new MockProviderRegistry(provider), settings, loc, paths, new RecordingLoggerStub()));
+
+            viewModel.UiTranslationTarget = "fr";
+            await viewModel.TranslateUiCommand.ExecuteAsync(null);
+            Assert.Null(settings.Current.Ui.UiLanguage);
+
+            await viewModel.SaveAndCloseCommand.ExecuteAsync(null);
+
+            Assert.Equal("fr", loc.CurrentLanguage);
+            Assert.Equal("fr", settings.Current.Ui.UiLanguage);
+            Assert.True(File.Exists(Path.Combine(paths.LocalesDirectory, "fr.json")));
+
+            var reopened = new SettingsViewModel(
+                settings, new FakeSecretStore(), new MockProviderRegistry(provider),
+                paths, localization: loc);
+            Assert.Equal("fr", reopened.SelectedUiLanguage);
+            reopened.RevertIfNotSaved();
+            Assert.Equal("fr", loc.CurrentLanguage);
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void SettingsWindow_Closing_RevertsUnsavedUiPreview()
+    {
+        var code = File.ReadAllText(Path.Combine(
+            FindRoot(), "src", "QTranslateNext.App", "SettingsWindow.axaml.cs"));
+        Assert.Contains("Closing += (_, _) => viewModel.RevertIfNotSaved();", code);
     }
 
     [Fact]
@@ -158,6 +281,43 @@ public class LocalizationUiTests
         Assert.DoesNotContain("Content=\"Guardar\"", settings);
         Assert.DoesNotContain("#", main);
         Assert.DoesNotContain("#", settings);
+    }
+
+    private static (
+        UserDataPaths Paths,
+        JsonLocalizationService Localization,
+        FakeSettingsService Settings,
+        MockProvider Provider,
+        RecordingLoggerStub Logger) CreateUiTranslationFixture(string root)
+    {
+        var paths = new UserDataPaths(root);
+        var loc = new JsonLocalizationService(paths, new FakeSettingsService());
+        loc.SetLanguage("es");
+        var settings = new FakeSettingsService(Defaults.CreateAppSettings() with
+        {
+            Provider = new ProviderSettings("Mock", "mock-model", null)
+        });
+        var provider = new MockProvider
+        {
+            ResponseFactory = prompt => BuildTranslationResponse(prompt)
+        };
+        return (paths, loc, settings, provider, new RecordingLoggerStub());
+    }
+
+    private static string FindRoot()
+    {
+        var directory = new DirectoryInfo(AppContext.BaseDirectory);
+        while (directory is not null)
+        {
+            if (File.Exists(Path.Combine(directory.FullName, "QTranslateNext.slnx")))
+            {
+                return directory.FullName;
+            }
+
+            directory = directory.Parent;
+        }
+
+        throw new DirectoryNotFoundException($"No se encontró la raíz desde {AppContext.BaseDirectory}.");
     }
 
     private static IEnumerable<string> BuildTranslationResponse(TranslationPrompt prompt)

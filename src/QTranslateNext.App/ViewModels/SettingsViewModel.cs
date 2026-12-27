@@ -51,6 +51,8 @@ public partial class SettingsViewModel : ObservableObject
     private readonly IUiTranslationService? _uiTranslationService;
     private readonly string? _originalApiKey;
     private readonly string _originalUiLanguage;
+    private bool _savedExplicitly;
+    private bool _revertApplied;
     private readonly ThemeChoice[] _themeChoices;
     private readonly PlacementChoice[] _placementChoices;
     private string? _lastConnectionMessage;
@@ -212,7 +214,14 @@ public partial class SettingsViewModel : ObservableObject
     public event EventHandler? Closed;
 
     [RelayCommand]
-    private async Task SaveAsync()
+    private Task SaveAsync() => SaveCoreAsync(persistUiLanguage: true);
+
+    /// <summary>
+    /// Persiste el formulario. Solo un Guardar explícito incluye UiLanguage y marca
+    /// la sesión como guardada; los guardados internos para el proveedor conservan
+    /// el idioma de interfaz original para no dejar previsualizaciones persistidas.
+    /// </summary>
+    private async Task SaveCoreAsync(bool persistUiLanguage)
     {
         var current = _settings.Current;
         var updated = current with
@@ -243,7 +252,7 @@ public partial class SettingsViewModel : ObservableObject
                 Placement = Placement,
                 AutoCopyResult = AutoCopyResult,
                 RememberWindowSize = RememberWindowSize,
-                UiLanguage = SelectedUiLanguage
+                UiLanguage = persistUiLanguage ? SelectedUiLanguage : current.Ui.UiLanguage
             },
             Storage = new StorageSettings(SaveTranslations, MaxEntries),
             Errors = new ErrorSettings(
@@ -263,8 +272,12 @@ public partial class SettingsViewModel : ObservableObject
         }
 
         await _settings.SaveAsync(updated);
-        _localization.SetLanguage(SelectedUiLanguage);
-        Saved?.Invoke(this, EventArgs.Empty);
+        if (persistUiLanguage)
+        {
+            _savedExplicitly = true;
+            _localization.SetLanguage(SelectedUiLanguage);
+            Saved?.Invoke(this, EventArgs.Empty);
+        }
     }
 
     /// <summary>Solo el botón Guardar cierra la ventana; guardados internos de pruebas no.</summary>
@@ -279,12 +292,27 @@ public partial class SettingsViewModel : ObservableObject
     [RelayCommand]
     private void Cancel()
     {
+        RevertIfNotSaved();
+        Closed?.Invoke(this, EventArgs.Empty);
+    }
+
+    /// <summary>
+    /// Restaura el idioma original si no se pulsó Guardar. Lo invoca Cancelar y el
+    /// evento Closing de SettingsWindow (X o Esc) para que ambas rutas sean idénticas.
+    /// Los archivos generados en locales\ se conservan en disco para uso posterior.
+    /// </summary>
+    public void RevertIfNotSaved()
+    {
+        if (_savedExplicitly || _revertApplied)
+        {
+            return;
+        }
+
+        _revertApplied = true;
         if (!string.IsNullOrWhiteSpace(_originalUiLanguage))
         {
             _localization.SetLanguage(_originalUiLanguage);
         }
-
-        Closed?.Invoke(this, EventArgs.Empty);
     }
 
     /// <summary>Restaura los atajos de fábrica; Guardar es quien los persiste.</summary>
@@ -309,7 +337,7 @@ public partial class SettingsViewModel : ObservableObject
         try
         {
             // El proveedor lee la configuración del servicio; se guardan los cambios del formulario primero.
-            await SaveAsync();
+            await SaveCoreAsync(persistUiLanguage: false);
             var provider = _providers.Get(_settings.Current.Provider.Name);
             var models = await provider.ListModelsAsync();
             AvailableModels.Clear();
@@ -349,7 +377,7 @@ public partial class SettingsViewModel : ObservableObject
         _logger.Info("connection test mode=real translation with selected model");
         try
         {
-            await SaveAsync();
+            await SaveCoreAsync(persistUiLanguage: false);
             if (string.IsNullOrWhiteSpace(Model))
             {
                 ConnectionMessage = Loc.Get("Settings.TestConnectionRequiresModel");
@@ -422,15 +450,13 @@ public partial class SettingsViewModel : ObservableObject
         var progress = new Progress<string>(line => UiThread.Post(() => UiTranslationMessage = line));
         try
         {
-            await SaveAsync();
+            // El proveedor necesita Endpoint/Model/ApiKey actualizados, pero la
+            // traducción de la UI es solo una previsualización hasta pulsar Guardar.
+            await SaveCoreAsync(persistUiLanguage: false);
             var report = await _uiTranslationService.GenerateTranslationAsync(
                 UiTranslationTarget, progress: progress);
             RefreshUiLanguages(report.LanguageCode);
             _localization.SetLanguage(report.LanguageCode);
-            await _settings.SaveAsync(_settings.Current with
-            {
-                Ui = _settings.Current.Ui with { UiLanguage = report.LanguageCode }
-            });
             UiTranslationMessage = Loc.Get(
                 "Settings.UiTranslationSuccess",
                 report.LanguageCode, report.TranslatedKeys, report.TotalKeys, report.FilePath);
