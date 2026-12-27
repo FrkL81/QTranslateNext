@@ -73,6 +73,7 @@ packages/
 # Volcados temporales de estructura del proyecto
 QTranslateNext_*.txt
 .codeblastignore
+.codeblast-cache.json
 
 # Sistema operativo
 Thumbs.db
