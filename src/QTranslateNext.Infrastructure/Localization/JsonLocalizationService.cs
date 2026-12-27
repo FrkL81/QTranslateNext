@@ -50,6 +50,8 @@ public sealed class JsonLocalizationService : ILocalizationService
                 ? EmbeddedLocaleCatalog.Spanish
                 : EmbeddedLocaleCatalog.English;
         }
+
+        _logger.Info($"localization language={_currentLanguage} initial=true");
     }
 
     public string CurrentLanguage
