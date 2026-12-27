@@ -239,9 +239,9 @@ public class StorageTests
             var service = await JsonSettingsService.CreateAsync(paths);
 
             Assert.Equal("Ctrl+Alt+W", service.Current.Hotkeys.ToggleWindow);
-            Assert.Equal(2, service.Current.SchemaVersion);
+            Assert.Equal(3, service.Current.SchemaVersion);
             using var persisted = JsonDocument.Parse(await File.ReadAllTextAsync(paths.SettingsPath));
-            Assert.Equal(2, persisted.RootElement.GetProperty("SchemaVersion").GetInt32());
+            Assert.Equal(3, persisted.RootElement.GetProperty("SchemaVersion").GetInt32());
             Assert.Equal("Ctrl+Alt+W",
                 persisted.RootElement.GetProperty("Hotkeys").GetProperty("ToggleWindow").GetString());
         }
@@ -269,7 +269,7 @@ public class StorageTests
             var service = await JsonSettingsService.CreateAsync(paths);
 
             Assert.Equal("Ctrl+Alt+M", service.Current.Hotkeys.ToggleWindow);
-            Assert.Equal(2, service.Current.SchemaVersion);
+            Assert.Equal(3, service.Current.SchemaVersion);
         }
         finally
         {
@@ -294,7 +294,7 @@ public class StorageTests
             var service = await JsonSettingsService.CreateAsync(paths);
 
             Assert.Equal("Ctrl+Alt+Space", service.Current.Hotkeys.ToggleWindow);
-            Assert.Equal(2, service.Current.SchemaVersion);
+            Assert.Equal(3, service.Current.SchemaVersion);
         }
         finally
         {

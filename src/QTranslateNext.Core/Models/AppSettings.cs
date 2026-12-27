@@ -45,7 +45,8 @@ public enum WindowPlacement { NearCursor, LastPosition, Center }
 public record LanguageSettings(
     string Primary,
     string Secondary,
-    IReadOnlyList<string>? Available = null)
+    IReadOnlyList<string>? Available = null,
+    bool UseLlmDetectionFallback = true)
 {
     /// <summary>Idiomas seleccionables, siempre con Primary y Secondary incluidos.</summary>
     public IReadOnlyList<string> GetAvailableLanguages()
@@ -92,7 +93,8 @@ public record LanguageSettings(
         }
 
         if (!string.Equals(Primary, other.Primary, StringComparison.OrdinalIgnoreCase) ||
-            !string.Equals(Secondary, other.Secondary, StringComparison.OrdinalIgnoreCase))
+            !string.Equals(Secondary, other.Secondary, StringComparison.OrdinalIgnoreCase) ||
+            UseLlmDetectionFallback != other.UseLlmDetectionFallback)
         {
             return false;
         }
@@ -109,6 +111,7 @@ public record LanguageSettings(
         var hash = new HashCode();
         hash.Add(Primary, StringComparer.OrdinalIgnoreCase);
         hash.Add(Secondary, StringComparer.OrdinalIgnoreCase);
+        hash.Add(UseLlmDetectionFallback);
         foreach (var language in GetAvailableLanguages())
         {
             hash.Add(language, StringComparer.OrdinalIgnoreCase);
@@ -172,7 +175,9 @@ public record UiSettings(
     bool AutoCopyResult,
     WindowState Window,
     // false = tamaño por sesión; true = persistir geometría entre reinicios.
-    bool RememberWindowSize = false);
+    bool RememberWindowSize = false,
+    // null = detectar del sistema en el primer arranque (es / en).
+    string? UiLanguage = null);
 
 /// <summary>Retención de historial y caché.</summary>
 public record StorageSettings(bool SaveTranslations, int MaxEntries);
@@ -193,5 +198,5 @@ public record AppSettings(
     StorageSettings Storage,
     ErrorSettings Errors,
     string CurrentProfile,
-    // 0 marca los settings.json antiguos que no tenían el campo; Defaults escribe 2.
+    // 0 marca los settings.json antiguos que no tenían el campo; Defaults escribe 3.
     int SchemaVersion = 0);

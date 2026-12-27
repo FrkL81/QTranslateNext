@@ -63,6 +63,11 @@ internal static class DependencyInjection
         services.AddSingleton<ILanguageDetector>(sp =>
             new LinguaLanguageDetector(sp.GetRequiredService<ISettingsService>()));
         services.AddSingleton<ILanguageResolver, LanguageResolver>();
+        services.AddSingleton<ILanguageFallbackDetector>(sp =>
+            new LlmLanguageFallbackDetector(
+                sp.GetRequiredService<IProviderRegistry>(),
+                sp.GetRequiredService<ISettingsService>(),
+                sp.GetRequiredService<IAppLogger>()));
         services.AddSingleton<IPromptBuilder, PromptBuilder>();
 
         services.AddSingleton<SqliteTranslationStore>(_ => new SqliteTranslationStore(paths.DatabasePath));

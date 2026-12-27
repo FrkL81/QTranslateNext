@@ -204,7 +204,7 @@ public partial class MainWindowViewModel : ObservableObject
             progress.Flush(result.TranslatedText);
             TranslatedText = result.TranslatedText;
             IsFromCache = result.FromCache;
-            ResolvedLanguagePair = $"{result.SourceLanguage} → {result.TargetLanguage}";
+            ResolvedLanguagePair = $"{DisplayLanguage(result.SourceLanguage)} → {DisplayLanguage(result.TargetLanguage)}";
             StatusText = $"{(result.FromCache ? "Desde caché" : "Completado")} ({ResolvedLanguagePair})";
             _logger.Info(
                 $"translation resolved source={result.SourceLanguage} target={result.TargetLanguage} " +
@@ -391,7 +391,7 @@ public partial class MainWindowViewModel : ObservableObject
         IsFromCache = true;
         HasError = false;
         ErrorMessage = string.Empty;
-        ResolvedLanguagePair = $"{result.SourceLanguage} → {result.TargetLanguage}";
+        ResolvedLanguagePair = $"{DisplayLanguage(result.SourceLanguage)} → {DisplayLanguage(result.TargetLanguage)}";
         StatusText = $"Desde historial ({ResolvedLanguagePair})";
     }
 
@@ -409,6 +409,13 @@ public partial class MainWindowViewModel : ObservableObject
 
     private static bool IsAuto(string? language)
         => string.Equals(language, "auto", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>La UI nunca muestra "unknown": si no se determinó el idioma, indica "auto".</summary>
+    private static string DisplayLanguage(string? language)
+        => string.IsNullOrWhiteSpace(language) ||
+           string.Equals(language, "unknown", StringComparison.OrdinalIgnoreCase)
+            ? "auto"
+            : language;
 
     private static string NormalizeLanguage(string? language)
         => string.IsNullOrWhiteSpace(language) ? "auto" : language.Trim();

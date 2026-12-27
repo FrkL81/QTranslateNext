@@ -16,7 +16,7 @@ public static class Defaults
         ["es", "en", "pt-BR", "fr", "de", "it", "zh-Hans"];
 
     public static AppSettings CreateAppSettings() => new(
-        new LanguageSettings("es", "en", DefaultLanguages),
+        new LanguageSettings("es", "en", DefaultLanguages, UseLlmDetectionFallback: true),
         new ProviderSettings(ProviderName, string.Empty, null),
         new HotkeySettings("Ctrl+Alt+Q", "Ctrl+Alt+W", true, 500, true, false),
         new UiSettings(
@@ -27,7 +27,7 @@ public static class Defaults
         new StorageSettings(true, 10000),
         new ErrorSettings(true, 30, null, 8000),
         DefaultProfile,
-        SchemaVersion: 2);
+        SchemaVersion: 3);
 
     public static IReadOnlyList<TranslationProfile> CreateProfiles() =>
     [

@@ -11,16 +11,16 @@ namespace QTranslateNext.Tests.App;
 public class VersionTests
 {
     [Fact]
-    public void AppAndCoreAssemblies_AreVersion080()
+    public void AppAndCoreAssemblies_AreVersion090()
     {
         var app = typeof(AvaloniaApp).Assembly;
         var core = typeof(CoreRequest).Assembly;
 
-        Assert.Equal(new Version(0, 8, 0, 0), app.GetName().Version);
-        Assert.Equal(new Version(0, 8, 0, 0), core.GetName().Version);
-        Assert.Equal("0.8.0.0", app.GetCustomAttribute<AssemblyFileVersionAttribute>()?.Version);
+        Assert.Equal(new Version(0, 9, 0, 0), app.GetName().Version);
+        Assert.Equal(new Version(0, 9, 0, 0), core.GetName().Version);
+        Assert.Equal("0.9.0.0", app.GetCustomAttribute<AssemblyFileVersionAttribute>()?.Version);
         Assert.StartsWith(
-            "0.8.0",
+            "0.9.0",
             app.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion);
     }
 
@@ -35,7 +35,7 @@ public class VersionTests
             new MockProviderRegistry(new MockProvider()),
             paths);
 
-        Assert.Equal("0.8.0", viewModel.AppVersion);
+        Assert.Equal("0.9.0", viewModel.AppVersion);
         Assert.Equal("FrkL81", viewModel.AuthorHandle);
         Assert.Equal("https://github.com/FrkL81", viewModel.GitHubUrl);
         Assert.Equal("avares://QTranslateNext.App/Assets/logo.png", viewModel.LogoUri);

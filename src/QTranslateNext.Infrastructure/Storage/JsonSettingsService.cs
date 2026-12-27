@@ -34,22 +34,36 @@ public sealed class JsonSettingsService : ISettingsService
             ?? Defaults.CreateAppSettings();
 
         var service = new JsonSettingsService(paths, settings, options);
-        if (settings.SchemaVersion < 2)
+        var migrated = settings;
+
+        if (migrated.SchemaVersion < 2)
         {
             // Migración única v1 → v2: solo se toca el valor antiguo por defecto.
             // Cualquier otro atajo (incluso Ctrl+Alt+Space elegido a mano en v2) se respeta.
             var toggle = string.Equals(
-                settings.Hotkeys.ToggleWindow, "Ctrl+Alt+Space", StringComparison.OrdinalIgnoreCase)
+                migrated.Hotkeys.ToggleWindow, "Ctrl+Alt+Space", StringComparison.OrdinalIgnoreCase)
                 ? "Ctrl+Alt+W"
-                : settings.Hotkeys.ToggleWindow;
-            var migrated = settings with
+                : migrated.Hotkeys.ToggleWindow;
+            migrated = migrated with
             {
-                Hotkeys = settings.Hotkeys with { ToggleWindow = toggle },
+                Hotkeys = migrated.Hotkeys with { ToggleWindow = toggle },
                 SchemaVersion = 2
             };
 
             AppLog.Current.Info(
                 $"settings migrated schema={settings.SchemaVersion}->2 toggle={toggle}");
+        }
+
+        if (migrated.SchemaVersion < 3)
+        {
+            // Migración v2 → v3: nuevos campos opcionales con valores por defecto
+            // (UseLlmDetectionFallback=true, UiLanguage=null); no se tocan atajos ni idiomas.
+            migrated = migrated with { SchemaVersion = 3 };
+            AppLog.Current.Info($"settings migrated schema={settings.SchemaVersion}->3");
+        }
+
+        if (!ReferenceEquals(migrated, settings))
+        {
             await service.SaveAsync(migrated, cancellationToken);
         }
 

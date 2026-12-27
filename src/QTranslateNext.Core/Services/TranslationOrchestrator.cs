@@ -20,6 +20,7 @@ public sealed class TranslationOrchestrator : ITranslationOrchestrator
     private readonly ITranslationCache _cache;
     private readonly ISettingsService _settings;
     private readonly IProfileRepository _profiles;
+    private readonly ILanguageFallbackDetector? _fallbackDetector;
 
     public TranslationOrchestrator(
         IProviderRegistry providers,
@@ -29,7 +30,8 @@ public sealed class TranslationOrchestrator : ITranslationOrchestrator
         IPromptBuilder prompts,
         IHistoryRepository history,
         ISettingsService settings,
-        IProfileRepository profiles)
+        IProfileRepository profiles,
+        ILanguageFallbackDetector? fallbackDetector = null)
     {
         _providers = providers;
         _cache = cache;
@@ -41,6 +43,7 @@ public sealed class TranslationOrchestrator : ITranslationOrchestrator
         _ = history;
         _settings = settings;
         _profiles = profiles;
+        _fallbackDetector = fallbackDetector;
     }
 
     public async Task<TranslationResult> TranslateAsync(
@@ -56,6 +59,35 @@ public sealed class TranslationOrchestrator : ITranslationOrchestrator
 
         var settings = _settings.Current;
         var languages = _languages.Resolve(request.Text, request.SourceLanguage, request.TargetLanguage);
+
+        if (IsAuto(request.SourceLanguage) &&
+            string.Equals(languages.Source, "unknown", StringComparison.OrdinalIgnoreCase) &&
+            settings.Languages.UseLlmDetectionFallback &&
+            _fallbackDetector is not null)
+        {
+            string? detected = null;
+            try
+            {
+                detected = await _fallbackDetector.DetectLanguageCodeAsync(request.Text, cancellationToken);
+            }
+            catch (OperationCanceledException)
+            {
+                // La cancelación del usuario siempre se propaga.
+                throw;
+            }
+            catch (Exception)
+            {
+                // Un fallback fallido nunca aborta la traducción principal.
+                detected = null;
+            }
+
+            if (!string.IsNullOrWhiteSpace(detected) && LanguageSettings.IsValidCode(detected))
+            {
+                // Recalcula el par con la regla Primary/Secondary: si el modelo detecta
+                // el idioma principal, el destino pasa al secundario (evita es → es).
+                languages = _languages.Resolve(request.Text, detected, request.TargetLanguage);
+            }
+        }
 
         await _terms.ReloadAsync(cancellationToken);
         var terms = _terms.FindMatches(request.Text, languages.Source, languages.Target);
@@ -310,6 +342,10 @@ public sealed class TranslationOrchestrator : ITranslationOrchestrator
 
         return chunks.Count > 0 ? chunks : [string.Empty];
     }
+
+    private static bool IsAuto(string? value)
+        => string.IsNullOrWhiteSpace(value) ||
+           string.Equals(value.Trim(), "auto", StringComparison.OrdinalIgnoreCase);
 
     private static bool IsRetryable(TranslationErrorKind kind) => kind is
         TranslationErrorKind.Network or TranslationErrorKind.Timeout or TranslationErrorKind.RateLimit;
