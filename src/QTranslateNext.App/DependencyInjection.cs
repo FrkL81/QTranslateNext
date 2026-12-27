@@ -3,6 +3,7 @@ using QTranslateNext.Core.Abstractions;
 using QTranslateNext.Core.Models;
 using QTranslateNext.Core.Services;
 using QTranslateNext.Infrastructure.Language;
+using QTranslateNext.Infrastructure.Localization;
 using QTranslateNext.Infrastructure.Platform;
 using QTranslateNext.Infrastructure.Providers;
 using QTranslateNext.Infrastructure.Storage;
@@ -55,6 +56,10 @@ internal static class DependencyInjection
         services.AddSingleton(settings);
         services.AddSingleton(secrets);
         services.AddSingleton<IProviderRegistry>(new ProviderRegistry(providers));
+        services.AddSingleton<ILocalizationService>(_ => new JsonLocalizationService(paths, settings, logger));
+        services.AddSingleton<IUiTranslationService>(sp => new LlmUiTranslationService(
+            sp.GetRequiredService<IProviderRegistry>(), settings,
+            sp.GetRequiredService<ILocalizationService>(), paths, logger));
 
         services.AddSingleton<ITerminologyRepository, JsonTerminologyRepository>();
         services.AddSingleton<ITerminologyService, TerminologyService>();

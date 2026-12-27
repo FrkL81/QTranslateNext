@@ -26,11 +26,14 @@ public sealed class UserDataPaths
 
     public string PromptsDirectory => Path.Combine(Root, "prompts");
 
+    public string LocalesDirectory => Path.Combine(Root, "locales");
+
     public string DatabasePath => Path.Combine(Root, "qtranslate.db");
 
     public void EnsureCreated()
     {
         Directory.CreateDirectory(Root);
         Directory.CreateDirectory(PromptsDirectory);
+        Directory.CreateDirectory(LocalesDirectory);
     }
 }

@@ -23,6 +23,9 @@
 
   <ItemGroup>
     <EmbeddedResource Include="Resources\Prompts\*.md" />
+    <EmbeddedResource Include="Resources\Locales\*.json">
+      <LogicalName>Locales.%(Filename)%(Extension)</LogicalName>
+    </EmbeddedResource>
   </ItemGroup>
 
   <!-- Lingua lee modelos desde disco. Para el archivo único se incrustan como
