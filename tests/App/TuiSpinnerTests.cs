@@ -8,7 +8,7 @@ using QTranslateNext.Tests.Fakes;
 
 namespace QTranslateNext.Tests.App;
 
-/// <summary>Pruebas del indicador de espera animado estilo TUI (hito T1).</summary>
+/// <summary>Pruebas del indicador de espera animado estilo TUI (hitos T1 y A1).</summary>
 public class TuiSpinnerTests
 {
     private const string Frames = "⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏";
@@ -134,8 +134,11 @@ public class TuiSpinnerTests
 
         Assert.True(Frames.Contains(viewModel.StatusText[0]));
         Assert.Contains("Translating", viewModel.StatusText, StringComparison.Ordinal);
+        Assert.True(Frames.Contains(viewModel.DisplayTranslatedText[0]));
+        Assert.Contains("Translating", viewModel.DisplayTranslatedText, StringComparison.Ordinal);
         await Task.Delay(250);
         Assert.Contains("Translating", viewModel.StatusText, StringComparison.Ordinal);
+        Assert.Contains("Translating", viewModel.DisplayTranslatedText, StringComparison.Ordinal);
 
         orchestrator.Release();
         await running;
@@ -143,10 +146,121 @@ public class TuiSpinnerTests
     }
 
     [Fact]
-    public void MainWindow_StatusText_HasLegibleBrailleFontFallbackAndEllipsis()
+    public async Task WaitingForFirstFragment_DisplayTranslatedTextShowsTuiWaitWithElapsedSeconds()
+    {
+        var (viewModel, orchestrator, _, _) = Create();
+        var displayed = new ConcurrentQueue<string>();
+        viewModel.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName == nameof(viewModel.DisplayTranslatedText))
+            {
+                displayed.Enqueue(viewModel.DisplayTranslatedText);
+            }
+        };
+
+        viewModel.SourceText = "Hello";
+        var running = viewModel.TranslateCommand.ExecuteAsync(null);
+        await orchestrator.Started;
+        await Task.Delay(250);
+
+        Assert.True(viewModel.IsBusy);
+        Assert.Equal(string.Empty, viewModel.TranslatedText);
+        Assert.Matches(@"^\S Traduciendo…$", viewModel.DisplayTranslatedText);
+        Assert.True(Frames.Contains(viewModel.DisplayTranslatedText[0]));
+
+        await Task.Delay(2100);
+        Assert.Matches(@"^\S Traduciendo… \([2-9]\d*s\)$", viewModel.DisplayTranslatedText);
+        Assert.Equal(string.Empty, viewModel.TranslatedText);
+        Assert.True(displayed.Count >= 5, "DisplayTranslatedText debe notificar cada cuadro del spinner");
+
+        orchestrator.Release();
+        await running;
+        Assert.Equal("Traducción", viewModel.DisplayTranslatedText);
+        Assert.Equal("Traducción", viewModel.TranslatedText);
+    }
+
+    [Fact]
+    public async Task StreamingFragments_DisplayTranslatedTextAppendsSpinner_WithoutPollutingTranslatedText()
+    {
+        var (viewModel, orchestrator, _, _) = Create();
+        viewModel.SourceText = "Hello";
+        var running = viewModel.TranslateCommand.ExecuteAsync(null);
+        await orchestrator.Started;
+        await Task.Delay(150);
+
+        // Simula la llegada del primer fragmento antes de completar el streaming.
+        viewModel.TranslatedText = "Hola ";
+        Assert.StartsWith("Hola ", viewModel.DisplayTranslatedText, StringComparison.Ordinal);
+        Assert.Equal("Hola ", viewModel.DisplayTranslatedText[..^2]);
+        Assert.Equal(' ', viewModel.DisplayTranslatedText[^2]);
+        Assert.True(Frames.Contains(viewModel.DisplayTranslatedText[^1]));
+        Assert.DoesNotMatch(@"\([0-9]+s\)", viewModel.DisplayTranslatedText);
+        Assert.DoesNotContain(viewModel.TranslatedText, ch => Frames.Contains(ch));
+
+        var before = viewModel.DisplayTranslatedText;
+        await Task.Delay(250);
+        Assert.NotEqual(before, viewModel.DisplayTranslatedText);
+        Assert.StartsWith("Hola ", viewModel.DisplayTranslatedText, StringComparison.Ordinal);
+        Assert.True(Frames.Contains(viewModel.DisplayTranslatedText[^1]));
+        Assert.Equal("Hola ", viewModel.TranslatedText);
+
+        orchestrator.Release();
+        await running;
+        Assert.Equal("Traducción", viewModel.DisplayTranslatedText);
+        Assert.Equal("Traducción", viewModel.TranslatedText);
+    }
+
+    [Fact]
+    public async Task Cancellation_RemovesSpinnerFromDisplayTranslatedText()
+    {
+        var (viewModel, orchestrator, _, _) = Create();
+        viewModel.SourceText = "Hello";
+        var running = viewModel.TranslateCommand.ExecuteAsync(null);
+        await orchestrator.Started;
+        await Task.Delay(150);
+        viewModel.TranslatedText = "parcial";
+        Assert.True(Frames.Contains(viewModel.DisplayTranslatedText[^1]));
+
+        viewModel.CancelCommand.Execute(null);
+        await running;
+
+        Assert.Equal(string.Empty, viewModel.TranslatedText);
+        Assert.Equal(string.Empty, viewModel.DisplayTranslatedText);
+        Assert.Equal("Cancelado", viewModel.StatusText);
+    }
+
+    [Fact]
+    public async Task CopyCommand_UsesCleanTranslatedTextEvenWhileSpinnerIsVisible()
+    {
+        var clipboard = new FakeClipboard();
+        var (viewModel, orchestrator, _, _) = Create(clipboard);
+        viewModel.SourceText = "Hello";
+        var running = viewModel.TranslateCommand.ExecuteAsync(null);
+        await orchestrator.Started;
+        await Task.Delay(150);
+
+        viewModel.TranslatedText = "Hola mundo";
+        Assert.True(Frames.Contains(viewModel.DisplayTranslatedText[^1]));
+
+        await viewModel.CopyCommand.ExecuteAsync(null);
+
+        Assert.Equal("Hola mundo", clipboard.Text);
+        Assert.DoesNotContain(clipboard.Text!, ch => Frames.Contains(ch));
+
+        orchestrator.Release();
+        await running;
+        Assert.Equal("Traducción", viewModel.TranslatedText);
+        Assert.Equal("Traducción", viewModel.DisplayTranslatedText);
+    }
+
+    [Fact]
+    public void MainWindow_TranslationBoxAndStatusText_UseDisplayBindingAndLegibleFontFallback()
     {
         var main = File.ReadAllText(Path.Combine(FindRoot(), "src", "QTranslateNext.App", "MainWindow.axaml"));
-        Assert.Contains("FontFamily=\"Segoe UI Symbol, Segoe UI\"", main);
+        Assert.Contains("Text=\"{Binding DisplayTranslatedText}\"", main);
+        Assert.Contains("IsReadOnly=\"True\" AcceptsReturn=\"True\"", main);
+        Assert.Contains("TextWrapping=\"Wrap\"", main);
+        Assert.Equal(2, main.Split("FontFamily=\"Segoe UI, Segoe UI Symbol\"", StringSplitOptions.None).Length - 1);
         Assert.Contains("TextTrimming=\"CharacterEllipsis\"", main);
     }
 
@@ -170,7 +284,7 @@ public class TuiSpinnerTests
         MainWindowViewModel ViewModel,
         GatedOrchestrator Orchestrator,
         JsonLocalizationService Localization,
-        ConcurrentQueue<string> Statuses) Create()
+        ConcurrentQueue<string> Statuses) Create(FakeClipboard? clipboard = null)
     {
         var root = Path.Combine(Path.GetTempPath(), "qtn-spinner-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(root);
@@ -181,7 +295,7 @@ public class TuiSpinnerTests
         var orchestrator = new GatedOrchestrator();
         var history = new HistoryViewModel(new InMemoryHistory(), new InMemoryCache(), settings, localization);
         var viewModel = new MainWindowViewModel(
-            orchestrator, settings, new FakeClipboard(), history,
+            orchestrator, settings, clipboard ?? new FakeClipboard(), history,
             new FakeLanguageDetector("en"), new RecordingLogger(), localization: localization);
         var statuses = new ConcurrentQueue<string>();
         viewModel.PropertyChanged += (_, args) =>

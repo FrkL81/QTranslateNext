@@ -118,6 +118,26 @@ public partial class MainWindowViewModel : ObservableObject
     [ObservableProperty] private bool hasResolvedLanguagePair;
     [ObservableProperty] private bool hasReplacementTarget;
 
+    /// <summary>
+    /// Texto visual del cuadro de traducción: añade el spinner TUI sin tocar
+    /// TranslatedText, que sigue siendo el valor limpio de Copiar/Reemplazar.
+    /// </summary>
+    public string DisplayTranslatedText
+    {
+        get
+        {
+            if (!IsBusy || !_spinnerActive)
+            {
+                return TranslatedText;
+            }
+
+            var frame = SpinnerFrames[_spinnerFrame % SpinnerFrames.Length];
+            return string.IsNullOrEmpty(TranslatedText)
+                ? FormatSpinnerText(frame)
+                : $"{TranslatedText} {frame}";
+        }
+    }
+
     /// <summary>El botón Reemplazar solo opera con destino capturado, traducción lista y sin trabajo en curso.</summary>
     public bool CanReplaceNow
         => HasReplacementTarget && !IsBusy && !string.IsNullOrEmpty(TranslatedText);
@@ -439,10 +459,16 @@ public partial class MainWindowViewModel : ObservableObject
         => OnPropertyChanged(nameof(CanReplaceNow));
 
     partial void OnIsBusyChanged(bool value)
-        => OnPropertyChanged(nameof(CanReplaceNow));
+    {
+        OnPropertyChanged(nameof(CanReplaceNow));
+        OnPropertyChanged(nameof(DisplayTranslatedText));
+    }
 
     partial void OnTranslatedTextChanged(string value)
-        => OnPropertyChanged(nameof(CanReplaceNow));
+    {
+        OnPropertyChanged(nameof(CanReplaceNow));
+        OnPropertyChanged(nameof(DisplayTranslatedText));
+    }
 
     private static bool IsAuto(string? language)
         => string.Equals(language, "auto", StringComparison.OrdinalIgnoreCase);
@@ -552,6 +578,16 @@ public partial class MainWindowViewModel : ObservableObject
         Interlocked.Increment(ref _spinnerGeneration);
         Interlocked.Exchange(ref _spinnerTimer, null)?.Dispose();
         _spinnerActive = false;
+        OnPropertyChanged(nameof(DisplayTranslatedText));
+    }
+
+    private string FormatSpinnerText(string frame)
+    {
+        var label = Loc.Get("Status.Translating");
+        var elapsed = (int)Math.Max(0, (DateTimeOffset.UtcNow - _spinnerStartedAt).TotalSeconds);
+        return elapsed >= SpinnerElapsedThresholdSeconds
+            ? $"{frame} {label} ({elapsed}s)"
+            : $"{frame} {label}";
     }
 
     private void RenderSpinnerStatus()
@@ -561,12 +597,8 @@ public partial class MainWindowViewModel : ObservableObject
             return;
         }
 
-        var frame = SpinnerFrames[_spinnerFrame % SpinnerFrames.Length];
-        var label = Loc.Get("Status.Translating");
-        var elapsed = (int)Math.Max(0, (DateTimeOffset.UtcNow - _spinnerStartedAt).TotalSeconds);
-        StatusText = elapsed >= SpinnerElapsedThresholdSeconds
-            ? $"{frame} {label} ({elapsed}s)"
-            : $"{frame} {label}";
+        StatusText = FormatSpinnerText(SpinnerFrames[_spinnerFrame % SpinnerFrames.Length]);
+        OnPropertyChanged(nameof(DisplayTranslatedText));
     }
 
     private void RefreshLocalizedText()
@@ -581,6 +613,7 @@ public partial class MainWindowViewModel : ObservableObject
         else
         {
             StatusText = FormatStatus();
+            OnPropertyChanged(nameof(DisplayTranslatedText));
         }
         if (HasError && _lastErrorKey is not null)
         {

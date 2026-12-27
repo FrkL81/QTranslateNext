@@ -72,7 +72,7 @@
             BorderBrush="{DynamicResource SubtleBorderBrush}" BorderThickness="0,1,0,0">
       <Grid ColumnDefinitions="*,Auto">
         <TextBlock Grid.Column="0" Text="{Binding StatusText}" FontSize="12"
-                   FontFamily="Segoe UI Symbol, Segoe UI"
+                   FontFamily="Segoe UI, Segoe UI Symbol"
                    TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
                    Foreground="{DynamicResource MutedTextBrush}"
                    ToolTip.Tip="{Binding StatusText}" Margin="0,0,10,0" />
@@ -188,8 +188,9 @@
         <DockPanel>
           <TextBlock Text="{Binding Loc[Main.Translation]}" DockPanel.Dock="Top" FontWeight="SemiBold"
                      Foreground="{DynamicResource MutedTextBrush}" Margin="0,0,0,6" />
-          <TextBox Text="{Binding TranslatedText}" IsReadOnly="True" AcceptsReturn="True"
-                   TextWrapping="Wrap" Watermark="{Binding Loc[Main.TranslationWatermark]}" />
+          <TextBox Text="{Binding DisplayTranslatedText}" IsReadOnly="True" AcceptsReturn="True"
+                   TextWrapping="Wrap" FontFamily="Segoe UI, Segoe UI Symbol"
+                   Watermark="{Binding Loc[Main.TranslationWatermark]}" />
         </DockPanel>
       </Border>
 
