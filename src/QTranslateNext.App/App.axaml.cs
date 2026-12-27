@@ -290,7 +290,7 @@ public partial class App : Application
             window.ShowAtPreferredLocation();
             window.Activate();
         });
-        AddMenuItem(menu, "Tray.TranslateClipboard", async () =>
+        var translateClipboardItem = AddMenuItem(menu, "Tray.TranslateClipboard", async () =>
         {
             var clipboard = Services.GetRequiredService<IClipboardService>();
             var text = await clipboard.ReadTextAsync();
@@ -323,6 +323,7 @@ public partial class App : Application
         {
             _trayIcon.ToolTipText = _loc.Get("Tray.ToolTip");
             showItem.Header = _loc.Get("Tray.Show");
+            translateClipboardItem.Header = _loc.Get("Tray.TranslateClipboard");
             pauseItem.Header = _loc.Get(paused ? "Tray.ResumeHotkeys" : "Tray.PauseHotkeys");
             settingsItem.Header = _loc.Get("Tray.Settings");
             exitItem.Header = _loc.Get("Tray.Exit");

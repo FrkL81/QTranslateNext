@@ -97,7 +97,7 @@
               <CheckBox Content="{Binding Loc[Settings.AutoCopyResult]}" IsChecked="{Binding AutoCopyResult}" />
               <CheckBox Content="{Binding Loc[Settings.AlwaysOnTop]}" IsChecked="{Binding AlwaysOnTop}" />
               <TextBlock Text="{Binding Loc[Settings.Placement]}" />
-              <ComboBox ItemsSource="{Binding Placements}" SelectedItem="{Binding Placement}" />
+              <ComboBox ItemsSource="{Binding Placements}" SelectedItem="{Binding SelectedPlacement}" />
               <CheckBox Content="{Binding Loc[Settings.RememberWindowSize]}"
                         IsChecked="{Binding RememberWindowSize}" />
               <TextBlock Text="{Binding Loc[Settings.RememberWindowSizeHint]}"

@@ -50,6 +50,7 @@ public partial class SettingsViewModel : ObservableObject
     private readonly ILocalizationService _localization;
     private readonly IUiTranslationService? _uiTranslationService;
     private readonly string? _originalApiKey;
+    private readonly string _originalUiLanguage;
     private readonly ThemeChoice[] _themeChoices;
     private readonly PlacementChoice[] _placementChoices;
     private string? _lastConnectionMessage;
@@ -70,6 +71,7 @@ public partial class SettingsViewModel : ObservableObject
         _paths = paths;
         _logger = logger ?? AppLog.Current;
         _localization = localization ?? FallbackLocalizationService.Instance;
+        _originalUiLanguage = _localization.CurrentLanguage;
         _uiTranslationService = uiTranslationService;
         Loc = new Loc(_localization);
         _localization.LanguageChanged += (_, _) => UiThread.Post(RefreshLocalizedText);
@@ -112,6 +114,7 @@ public partial class SettingsViewModel : ObservableObject
         StartMinimized = current.Ui.StartMinimized;
         AlwaysOnTop = current.Ui.AlwaysOnTop;
         Placement = current.Ui.Placement;
+        SelectedPlacement = _placementChoices.First(choice => choice.Value == Placement);
         AutoCopyResult = current.Ui.AutoCopyResult;
         RememberWindowSize = current.Ui.RememberWindowSize;
         RefreshUiLanguages(current.Ui.UiLanguage);
@@ -146,6 +149,7 @@ public partial class SettingsViewModel : ObservableObject
     [ObservableProperty] private bool startMinimized;
     [ObservableProperty] private bool alwaysOnTop;
     [ObservableProperty] private WindowPlacement placement;
+    [ObservableProperty] private PlacementChoice? selectedPlacement;
     [ObservableProperty] private bool autoCopyResult;
     [ObservableProperty] private bool rememberWindowSize;
     [ObservableProperty] private string selectedUiLanguage = "es";
@@ -271,8 +275,17 @@ public partial class SettingsViewModel : ObservableObject
         Closed?.Invoke(this, EventArgs.Empty);
     }
 
+    /// <summary>Cierra sin guardar y revierte cualquier previsualización de idioma de la UI.</summary>
     [RelayCommand]
-    private void Cancel() => Closed?.Invoke(this, EventArgs.Empty);
+    private void Cancel()
+    {
+        if (!string.IsNullOrWhiteSpace(_originalUiLanguage))
+        {
+            _localization.SetLanguage(_originalUiLanguage);
+        }
+
+        Closed?.Invoke(this, EventArgs.Empty);
+    }
 
     /// <summary>Restaura los atajos de fábrica; Guardar es quien los persiste.</summary>
     [RelayCommand]
@@ -499,7 +512,15 @@ public partial class SettingsViewModel : ObservableObject
     }
 
     partial void OnPlacementChanged(WindowPlacement value)
-        => RaisePlacementSelection(value);
+        => SelectedPlacement = _placementChoices.FirstOrDefault(choice => choice.Value == value);
+
+    partial void OnSelectedPlacementChanged(PlacementChoice? value)
+    {
+        if (value is not null)
+        {
+            Placement = value.Value;
+        }
+    }
 
     partial void OnAvailableLanguageCodesChanged(string value) => RefreshLanguageOptions(value);
 
@@ -514,15 +535,6 @@ public partial class SettingsViewModel : ObservableObject
             UiLanguages.Any(lang => string.Equals(lang, value, StringComparison.OrdinalIgnoreCase)))
         {
             _localization.SetLanguage(value);
-        }
-    }
-
-    private void RaisePlacementSelection(WindowPlacement value)
-    {
-        var choice = _placementChoices.FirstOrDefault(item => item.Value == value);
-        if (choice is not null)
-        {
-            OnPropertyChanged(nameof(Placements));
         }
     }
 
@@ -595,6 +607,7 @@ public partial class SettingsViewModel : ObservableObject
         OnPropertyChanged(nameof(Themes));
         OnPropertyChanged(nameof(Placements));
         OnPropertyChanged(nameof(SelectedTheme));
+        OnPropertyChanged(nameof(SelectedPlacement));
         OnPropertyChanged(nameof(LocalesFolder));
         OnPropertyChanged(nameof(AboutVersionText));
         ConnectionMessage = _lastConnectionMessage is null

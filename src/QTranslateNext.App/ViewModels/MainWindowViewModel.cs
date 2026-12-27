@@ -75,6 +75,7 @@ public partial class MainWindowViewModel : ObservableObject
         _lastProvider = settings.Current.Provider;
         RefreshLanguageOptions(_lastLanguages);
         RefreshProviderIndicator();
+        SetStatus("Status.Ready");
 
         settings.Changed += (_, updated) => UiThread.Post(() =>
         {
