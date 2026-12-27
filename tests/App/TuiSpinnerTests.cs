@@ -8,13 +8,14 @@ using QTranslateNext.Tests.Fakes;
 
 namespace QTranslateNext.Tests.App;
 
-/// <summary>Pruebas del indicador de espera animado estilo TUI (hitos T1 y A1).</summary>
+/// <summary>Pruebas de la animación TUI en la barra de estado y el cuadro de traducción (T1, A1, M1).</summary>
 public class TuiSpinnerTests
 {
-    private const string Frames = "⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏";
+    private const string SweepRegex = @"^\[[▓░]{8}\] Traduciendo…( \([2-9]\d*s\))?$";
+    private static readonly string[] DotFrames = ["●○○", "○●○", "○○●"];
 
     [Fact]
-    public async Task SlowTranslation_AnimatesSpinnerInStatusOnly_AndStopsOnCompletion()
+    public async Task SlowTranslation_AnimatesSweepBarInStatusAndStopsOnCompletion()
     {
         var (viewModel, orchestrator, _, statuses) = Create();
         var observed = new ConcurrentQueue<string>();
@@ -33,27 +34,22 @@ public class TuiSpinnerTests
 
         Assert.True(viewModel.IsBusy);
         var busyStatuses = observed.ToArray();
-        Assert.True(busyStatuses.Length >= 3, $"se esperaban varios cuadros del spinner, se vieron {busyStatuses.Length}");
-        var frames = busyStatuses
-            .Select(text => text.Length > 0 ? text[0] : '\0')
-            .Where(ch => Frames.Contains(ch))
+        Assert.True(busyStatuses.Length >= 3, $"se esperaban varios cuadros del barrido, se vieron {busyStatuses.Length}");
+        var bars = busyStatuses
+            .Select(text => text.Split(' ')[0])
+            .Where(bar => bar.StartsWith('[') && bar.EndsWith(']'))
             .Distinct()
             .ToArray();
-        Assert.True(frames.Length >= 2, "el spinner debe avanzar entre cuadros Braille");
-        Assert.All(busyStatuses, text =>
-        {
-            Assert.True(Frames.Contains(text[0]), $"estado sin spinner: {text}");
-            Assert.Contains("Traduciendo…", text, StringComparison.Ordinal);
-        });
-        Assert.True(string.IsNullOrEmpty(viewModel.TranslatedText) || viewModel.TranslatedText == "Hello");
-        Assert.DoesNotContain(viewModel.TranslatedText, ch => Frames.Contains(ch));
+        Assert.True(bars.Length >= 2, "la barra de barrido debe avanzar entre cuadros");
+        Assert.All(busyStatuses, text => Assert.Matches(SweepRegex, text));
+        Assert.Equal(string.Empty, viewModel.TranslatedText);
 
         orchestrator.Release();
         await running;
 
         Assert.False(viewModel.IsBusy);
         Assert.Contains("Completado", viewModel.StatusText, StringComparison.Ordinal);
-        Assert.False(Frames.Contains(viewModel.StatusText[0]));
+        Assert.DoesNotMatch(SweepRegex, viewModel.StatusText);
         Assert.Equal("Traducción", viewModel.TranslatedText);
 
         var countAfterCompletion = observed.Count;
@@ -62,7 +58,7 @@ public class TuiSpinnerTests
     }
 
     [Fact]
-    public async Task Cancellation_StopsSpinnerAndShowsCancelledStatus()
+    public async Task Cancellation_StopsSweepBarAndShowsCancelledStatus()
     {
         var (viewModel, orchestrator, _, statuses) = Create();
         viewModel.SourceText = "Hello";
@@ -70,13 +66,14 @@ public class TuiSpinnerTests
         await orchestrator.Started;
         await Task.Delay(200);
 
-        Assert.True(Frames.Contains(viewModel.StatusText[0]));
+        Assert.Matches(SweepRegex, viewModel.StatusText);
         viewModel.CancelCommand.Execute(null);
         await running;
 
         Assert.False(viewModel.IsBusy);
         Assert.Equal("Cancelado", viewModel.StatusText);
-        Assert.False(Frames.Contains(viewModel.StatusText[0]));
+        Assert.DoesNotMatch(SweepRegex, viewModel.StatusText);
+        Assert.Equal(string.Empty, viewModel.DisplayTranslatedText);
 
         var count = statuses.Count;
         await Task.Delay(250);
@@ -84,7 +81,7 @@ public class TuiSpinnerTests
     }
 
     [Fact]
-    public async Task ClearAsync_StopsSpinnerAndRestoresReady()
+    public async Task ClearAsync_StopsSweepBarAndRestoresReady()
     {
         var (viewModel, orchestrator, _, statuses) = Create();
         viewModel.SourceText = "Hello";
@@ -96,7 +93,7 @@ public class TuiSpinnerTests
         await running;
 
         Assert.Equal("Listo", viewModel.StatusText);
-        Assert.False(Frames.Contains(viewModel.StatusText[0]));
+        Assert.Equal(string.Empty, viewModel.DisplayTranslatedText);
         var count = statuses.Count;
         await Task.Delay(250);
         Assert.Equal(count, statuses.Count);
@@ -112,8 +109,8 @@ public class TuiSpinnerTests
         await Task.Delay(2300);
 
         Assert.True(viewModel.IsBusy);
-        Assert.True(Frames.Contains(viewModel.StatusText[0]), $"estado: {viewModel.StatusText}");
-        Assert.Matches(@"^\S Traduciendo… \([2-9]\d*s\)$", viewModel.StatusText);
+        Assert.Matches(@"^\[[▓░]{8}\] Traduciendo… \([2-9]\d*s\)$", viewModel.StatusText);
+        Assert.Matches(@"^\[[▓░]{8}\] Traduciendo… \([2-9]\d*s\)$", viewModel.DisplayTranslatedText);
 
         orchestrator.Release();
         await running;
@@ -121,7 +118,7 @@ public class TuiSpinnerTests
     }
 
     [Fact]
-    public async Task LanguageChange_DuringSpinner_RefreshesLocalizedSpinnerAndKeepsAnimating()
+    public async Task LanguageChange_DuringSpinner_RefreshesLocalizedSweepAndKeepsAnimating()
     {
         var (viewModel, orchestrator, localization, _) = Create();
         viewModel.SourceText = "Hello";
@@ -132,10 +129,8 @@ public class TuiSpinnerTests
 
         localization.SetLanguage("en");
 
-        Assert.True(Frames.Contains(viewModel.StatusText[0]));
-        Assert.Contains("Translating", viewModel.StatusText, StringComparison.Ordinal);
-        Assert.True(Frames.Contains(viewModel.DisplayTranslatedText[0]));
-        Assert.Contains("Translating", viewModel.DisplayTranslatedText, StringComparison.Ordinal);
+        Assert.Matches(@"^\[[▓░]{8}\] Translating…$", viewModel.StatusText);
+        Assert.Matches(@"^\[[▓░]{8}\] Translating…$", viewModel.DisplayTranslatedText);
         await Task.Delay(250);
         Assert.Contains("Translating", viewModel.StatusText, StringComparison.Ordinal);
         Assert.Contains("Translating", viewModel.DisplayTranslatedText, StringComparison.Ordinal);
@@ -146,7 +141,7 @@ public class TuiSpinnerTests
     }
 
     [Fact]
-    public async Task WaitingForFirstFragment_DisplayTranslatedTextShowsTuiWaitWithElapsedSeconds()
+    public async Task WaitingForFirstFragment_DisplayTranslatedTextShowsPingPongSweepBar()
     {
         var (viewModel, orchestrator, _, _) = Create();
         var displayed = new ConcurrentQueue<string>();
@@ -165,13 +160,25 @@ public class TuiSpinnerTests
 
         Assert.True(viewModel.IsBusy);
         Assert.Equal(string.Empty, viewModel.TranslatedText);
-        Assert.Matches(@"^\S Traduciendo…$", viewModel.DisplayTranslatedText);
-        Assert.True(Frames.Contains(viewModel.DisplayTranslatedText[0]));
+        Assert.Matches(@"^\[[▓░]{8}\] Traduciendo…$", viewModel.DisplayTranslatedText);
+        Assert.Contains("▓▓", viewModel.DisplayTranslatedText);
+        Assert.Contains("░", viewModel.DisplayTranslatedText);
 
         await Task.Delay(2100);
-        Assert.Matches(@"^\S Traduciendo… \([2-9]\d*s\)$", viewModel.DisplayTranslatedText);
+        Assert.Matches(@"^\[[▓░]{8}\] Traduciendo… \([2-9]\d*s\)$", viewModel.DisplayTranslatedText);
         Assert.Equal(string.Empty, viewModel.TranslatedText);
-        Assert.True(displayed.Count >= 5, "DisplayTranslatedText debe notificar cada cuadro del spinner");
+
+        var bars = displayed
+            .Select(text => text.Split(' ')[0])
+            .Where(bar => bar.StartsWith('[') && bar.EndsWith(']'))
+            .ToArray();
+        Assert.True(bars.Length >= 10, "DisplayTranslatedText debe notificar cada cuadro del barrido");
+        Assert.Contains("[▓▓░░░░░░]", bars);
+        Assert.Contains("[░░░░░░▓▓]", bars);
+        // Ping-pong: tras llegar al extremo derecho vuelve hacia la izquierda.
+        var rightMost = Array.FindIndex(bars, bar => bar == "[░░░░░░▓▓]");
+        Assert.True(rightMost >= 0 && rightMost + 1 < bars.Length && bars[rightMost + 1] == "[░░░░░▓▓░]",
+            $"la barra debe rebotar después de llegar al extremo derecho; secuencia: {string.Join(" ", bars)}");
 
         orchestrator.Release();
         await running;
@@ -180,7 +187,7 @@ public class TuiSpinnerTests
     }
 
     [Fact]
-    public async Task StreamingFragments_DisplayTranslatedTextAppendsSpinner_WithoutPollutingTranslatedText()
+    public async Task StreamingFragments_DisplayTranslatedTextAppendsMovingDots_WithoutPollutingTranslatedText()
     {
         var (viewModel, orchestrator, _, _) = Create();
         viewModel.SourceText = "Hello";
@@ -190,18 +197,30 @@ public class TuiSpinnerTests
 
         // Simula la llegada del primer fragmento antes de completar el streaming.
         viewModel.TranslatedText = "Hola ";
-        Assert.StartsWith("Hola ", viewModel.DisplayTranslatedText, StringComparison.Ordinal);
-        Assert.Equal("Hola ", viewModel.DisplayTranslatedText[..^2]);
-        Assert.Equal(' ', viewModel.DisplayTranslatedText[^2]);
-        Assert.True(Frames.Contains(viewModel.DisplayTranslatedText[^1]));
-        Assert.DoesNotMatch(@"\([0-9]+s\)", viewModel.DisplayTranslatedText);
-        Assert.DoesNotContain(viewModel.TranslatedText, ch => Frames.Contains(ch));
+        var displayed = new ConcurrentQueue<string>();
+        viewModel.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName == nameof(viewModel.DisplayTranslatedText))
+            {
+                displayed.Enqueue(viewModel.DisplayTranslatedText);
+            }
+        };
 
-        var before = viewModel.DisplayTranslatedText;
-        await Task.Delay(250);
-        Assert.NotEqual(before, viewModel.DisplayTranslatedText);
         Assert.StartsWith("Hola ", viewModel.DisplayTranslatedText, StringComparison.Ordinal);
-        Assert.True(Frames.Contains(viewModel.DisplayTranslatedText[^1]));
+        Assert.Contains(viewModel.DisplayTranslatedText[^3..], DotFrames);
+        Assert.Equal(' ', viewModel.DisplayTranslatedText[^4]);
+        Assert.DoesNotMatch(@"\([0-9]+s\)", viewModel.DisplayTranslatedText);
+        Assert.DoesNotContain(viewModel.TranslatedText, ch => ch is '●' or '○' or '▓' or '░');
+        Assert.Contains(viewModel.StatusText.Split(' ')[0], DotFrames);
+
+        await Task.Delay(400);
+        var dots = displayed
+            .Select(text => text.Length >= 3 ? text[^3..] : string.Empty)
+            .Where(DotFrames.Contains)
+            .Distinct()
+            .ToArray();
+        Assert.True(dots.Length >= 2, $"el indicador de puntos debe rotar, se vieron: {string.Join(", ", dots)}");
+        Assert.All(displayed, text => Assert.StartsWith("Hola ", text, StringComparison.Ordinal));
         Assert.Equal("Hola ", viewModel.TranslatedText);
 
         orchestrator.Release();
@@ -211,7 +230,7 @@ public class TuiSpinnerTests
     }
 
     [Fact]
-    public async Task Cancellation_RemovesSpinnerFromDisplayTranslatedText()
+    public async Task Cancellation_RemovesTuiIndicatorsFromDisplayTranslatedText()
     {
         var (viewModel, orchestrator, _, _) = Create();
         viewModel.SourceText = "Hello";
@@ -219,7 +238,7 @@ public class TuiSpinnerTests
         await orchestrator.Started;
         await Task.Delay(150);
         viewModel.TranslatedText = "parcial";
-        Assert.True(Frames.Contains(viewModel.DisplayTranslatedText[^1]));
+        Assert.Contains(viewModel.DisplayTranslatedText[^3..], DotFrames);
 
         viewModel.CancelCommand.Execute(null);
         await running;
@@ -230,7 +249,7 @@ public class TuiSpinnerTests
     }
 
     [Fact]
-    public async Task CopyCommand_UsesCleanTranslatedTextEvenWhileSpinnerIsVisible()
+    public async Task CopyCommand_UsesCleanTranslatedTextEvenWhileTuiIsVisible()
     {
         var clipboard = new FakeClipboard();
         var (viewModel, orchestrator, _, _) = Create(clipboard);
@@ -240,12 +259,12 @@ public class TuiSpinnerTests
         await Task.Delay(150);
 
         viewModel.TranslatedText = "Hola mundo";
-        Assert.True(Frames.Contains(viewModel.DisplayTranslatedText[^1]));
+        Assert.Contains(viewModel.DisplayTranslatedText[^3..], DotFrames);
 
         await viewModel.CopyCommand.ExecuteAsync(null);
 
         Assert.Equal("Hola mundo", clipboard.Text);
-        Assert.DoesNotContain(clipboard.Text!, ch => Frames.Contains(ch));
+        Assert.DoesNotContain(clipboard.Text!, ch => ch is '●' or '○' or '▓' or '░');
 
         orchestrator.Release();
         await running;
@@ -254,10 +273,10 @@ public class TuiSpinnerTests
     }
 
     [Fact]
-    public void MainWindow_TranslationBoxAndStatusText_UseDisplayBindingAndLegibleFontFallback()
+    public void MainWindow_TranslationBoxUsesOneWayDisplayBindingAndLegibleFontFallback()
     {
         var main = File.ReadAllText(Path.Combine(FindRoot(), "src", "QTranslateNext.App", "MainWindow.axaml"));
-        Assert.Contains("Text=\"{Binding DisplayTranslatedText}\"", main);
+        Assert.Contains("Text=\"{Binding DisplayTranslatedText, Mode=OneWay}\"", main);
         Assert.Contains("IsReadOnly=\"True\" AcceptsReturn=\"True\"", main);
         Assert.Contains("TextWrapping=\"Wrap\"", main);
         Assert.Equal(2, main.Split("FontFamily=\"Segoe UI, Segoe UI Symbol\"", StringSplitOptions.None).Length - 1);

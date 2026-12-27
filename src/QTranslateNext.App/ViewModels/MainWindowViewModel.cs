@@ -13,10 +13,14 @@ namespace QTranslateNext.App.ViewModels;
 /// <summary>Estado y comandos de la ventana principal.</summary>
 public partial class MainWindowViewModel : ObservableObject
 {
-    /// <summary>Cuadros del indicador TUI Braille que acompañan al estado durante la traducción.</summary>
-    private static readonly string[] SpinnerFrames =
-        ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"];
+    /// <summary>Barra TUI de barrido ping-pong (~8 celdas) mientras espera el primer fragmento.</summary>
+    private static readonly string[] SweepFrames = BuildSweepFrames();
 
+    /// <summary>Indicador TUI móvil de 3 puntos al final del texto durante el streaming.</summary>
+    private static readonly string[] StreamingFrames = ["●○○", "○●○", "○○●"];
+
+    private const int SweepCells = 8;
+    private const int SweepWidth = 2;
     private const int SpinnerIntervalMs = 100;
     private const int SpinnerElapsedThresholdSeconds = 2;
 
@@ -131,10 +135,9 @@ public partial class MainWindowViewModel : ObservableObject
                 return TranslatedText;
             }
 
-            var frame = SpinnerFrames[_spinnerFrame % SpinnerFrames.Length];
             return string.IsNullOrEmpty(TranslatedText)
-                ? FormatSpinnerText(frame)
-                : $"{TranslatedText} {frame}";
+                ? FormatSpinnerText()
+                : $"{TranslatedText} {CurrentStreamingFrame}";
         }
     }
 
@@ -468,6 +471,11 @@ public partial class MainWindowViewModel : ObservableObject
     {
         OnPropertyChanged(nameof(CanReplaceNow));
         OnPropertyChanged(nameof(DisplayTranslatedText));
+        if (_spinnerActive)
+        {
+            // Al llegar el primer fragmento el estado pasa de barrido a puntos móviles.
+            StatusText = FormatSpinnerText();
+        }
     }
 
     private static bool IsAuto(string? language)
@@ -566,7 +574,7 @@ public partial class MainWindowViewModel : ObservableObject
                     return;
                 }
 
-                _spinnerFrame = (_spinnerFrame + 1) % SpinnerFrames.Length;
+                _spinnerFrame++;
                 RenderSpinnerStatus();
             });
         }, null, SpinnerIntervalMs, SpinnerIntervalMs);
@@ -581,8 +589,38 @@ public partial class MainWindowViewModel : ObservableObject
         OnPropertyChanged(nameof(DisplayTranslatedText));
     }
 
-    private string FormatSpinnerText(string frame)
+    private static string[] BuildSweepFrames()
     {
+        var frames = new List<string>();
+        for (var position = 0; position <= SweepCells - SweepWidth; position++)
+        {
+            frames.Add(RenderSweepFrame(position));
+        }
+
+        for (var position = SweepCells - SweepWidth - 1; position >= 1; position--)
+        {
+            frames.Add(RenderSweepFrame(position));
+        }
+
+        return frames.ToArray();
+    }
+
+    private static string RenderSweepFrame(int position)
+    {
+        var cells = new char[SweepCells];
+        Array.Fill(cells, '░');
+        cells[position] = '▓';
+        cells[position + 1] = '▓';
+        return $"[{new string(cells)}]";
+    }
+
+    private string CurrentSweepFrame => SweepFrames[_spinnerFrame % SweepFrames.Length];
+
+    private string CurrentStreamingFrame => StreamingFrames[_spinnerFrame % StreamingFrames.Length];
+
+    private string FormatSpinnerText()
+    {
+        var frame = string.IsNullOrEmpty(TranslatedText) ? CurrentSweepFrame : CurrentStreamingFrame;
         var label = Loc.Get("Status.Translating");
         var elapsed = (int)Math.Max(0, (DateTimeOffset.UtcNow - _spinnerStartedAt).TotalSeconds);
         return elapsed >= SpinnerElapsedThresholdSeconds
@@ -597,7 +635,7 @@ public partial class MainWindowViewModel : ObservableObject
             return;
         }
 
-        StatusText = FormatSpinnerText(SpinnerFrames[_spinnerFrame % SpinnerFrames.Length]);
+        StatusText = FormatSpinnerText();
         OnPropertyChanged(nameof(DisplayTranslatedText));
     }
 
