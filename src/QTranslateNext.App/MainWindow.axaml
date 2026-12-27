@@ -72,6 +72,7 @@
             BorderBrush="{DynamicResource SubtleBorderBrush}" BorderThickness="0,1,0,0">
       <Grid ColumnDefinitions="*,Auto">
         <TextBlock Grid.Column="0" Text="{Binding StatusText}" FontSize="12"
+                   FontFamily="Segoe UI Symbol, Segoe UI"
                    TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
                    Foreground="{DynamicResource MutedTextBrush}"
                    ToolTip.Tip="{Binding StatusText}" Margin="0,0,10,0" />

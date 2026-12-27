@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using QTranslateNext.App.Services;
@@ -12,6 +13,13 @@ namespace QTranslateNext.App.ViewModels;
 /// <summary>Estado y comandos de la ventana principal.</summary>
 public partial class MainWindowViewModel : ObservableObject
 {
+    /// <summary>Cuadros del indicador TUI Braille que acompañan al estado durante la traducción.</summary>
+    private static readonly string[] SpinnerFrames =
+        ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"];
+
+    private const int SpinnerIntervalMs = 100;
+    private const int SpinnerElapsedThresholdSeconds = 2;
+
     private readonly ITranslationOrchestrator _orchestrator;
     private readonly ISettingsService _settings;
     private readonly IClipboardService _clipboard;
@@ -30,6 +38,11 @@ public partial class MainWindowViewModel : ObservableObject
     private string _lastStatusPair = string.Empty;
     private string? _lastErrorKey;
     private string? _lastRawError;
+    private Timer? _spinnerTimer;
+    private int _spinnerGeneration;
+    private int _spinnerFrame;
+    private DateTimeOffset _spinnerStartedAt;
+    private bool _spinnerActive;
 
     public MainWindowViewModel(
         ITranslationOrchestrator orchestrator,
@@ -190,7 +203,9 @@ public partial class MainWindowViewModel : ObservableObject
         _lastRawError = null;
         TranslatedText = string.Empty;
         IsFromCache = false;
-        SetStatus("Status.Translating");
+        _lastStatusKey = "Status.Translating";
+        _lastStatusPair = string.Empty;
+        StartSpinner();
         ResolvedLanguagePair = string.Empty;
 
         double detectionConfidence = 1.0;
@@ -267,6 +282,7 @@ public partial class MainWindowViewModel : ObservableObject
         }
         finally
         {
+            StopSpinner();
             IsBusy = false;
             if (ReferenceEquals(_cancellation, cancellation))
             {
@@ -305,6 +321,7 @@ public partial class MainWindowViewModel : ObservableObject
         ResolvedLanguagePair = string.Empty;
         _lastErrorKey = null;
         _lastRawError = null;
+        StopSpinner();
         SetStatus("Status.Ready");
         FocusSourceRequested?.Invoke(this, EventArgs.Empty);
     }
@@ -498,9 +515,72 @@ public partial class MainWindowViewModel : ObservableObject
         StatusText = FormatStatus();
     }
 
+    /// <summary>Arranca el spinner TUI sin tocar TranslatedText (Copiar/Reemplazar siguen limpios).</summary>
+    private void StartSpinner(DateTimeOffset? startedAt = null)
+    {
+        StopSpinner();
+        _spinnerActive = true;
+        _spinnerFrame = 0;
+        _spinnerStartedAt = startedAt ?? DateTimeOffset.UtcNow;
+        RenderSpinnerStatus();
+
+        var generation = Interlocked.Increment(ref _spinnerGeneration);
+        _spinnerTimer = new Timer(_ =>
+        {
+            if (Volatile.Read(ref _spinnerGeneration) != generation)
+            {
+                return;
+            }
+
+            UiThread.Post(() =>
+            {
+                if (Volatile.Read(ref _spinnerGeneration) != generation)
+                {
+                    return;
+                }
+
+                _spinnerFrame = (_spinnerFrame + 1) % SpinnerFrames.Length;
+                RenderSpinnerStatus();
+            });
+        }, null, SpinnerIntervalMs, SpinnerIntervalMs);
+    }
+
+    /// <summary>Detiene y libera el temporizador; los callbacks en vuelo se ignoran por generación.</summary>
+    private void StopSpinner()
+    {
+        Interlocked.Increment(ref _spinnerGeneration);
+        Interlocked.Exchange(ref _spinnerTimer, null)?.Dispose();
+        _spinnerActive = false;
+    }
+
+    private void RenderSpinnerStatus()
+    {
+        if (!_spinnerActive)
+        {
+            return;
+        }
+
+        var frame = SpinnerFrames[_spinnerFrame % SpinnerFrames.Length];
+        var label = Loc.Get("Status.Translating");
+        var elapsed = (int)Math.Max(0, (DateTimeOffset.UtcNow - _spinnerStartedAt).TotalSeconds);
+        StatusText = elapsed >= SpinnerElapsedThresholdSeconds
+            ? $"{frame} {label} ({elapsed}s)"
+            : $"{frame} {label}";
+    }
+
     private void RefreshLocalizedText()
     {
-        StatusText = FormatStatus();
+        if (_spinnerActive)
+        {
+            // Se libera el temporizador anterior y se reinicia con el texto ya traducido,
+            // conservando el tiempo transcurrido para no interrumpir la animación.
+            var startedAt = _spinnerStartedAt;
+            StartSpinner(startedAt);
+        }
+        else
+        {
+            StatusText = FormatStatus();
+        }
         if (HasError && _lastErrorKey is not null)
         {
             ErrorMessage = _lastRawError is null
