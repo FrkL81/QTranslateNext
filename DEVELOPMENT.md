@@ -1,6 +1,6 @@
 # Guía Técnica y de Desarrollo — QTranslateNext
 
-Documentación técnica orientada a compilación, arquitectura, empaquetado portable, diagnóstico y pruebas de **QTranslateNext** (v0.8.0).
+Documentación técnica orientada a compilación, arquitectura, empaquetado portable, diagnóstico y pruebas de **QTranslateNext** (v0.9.0).
 
 Si buscas la guía de uso diario, consulta [README.md](README.md).
 
@@ -78,14 +78,14 @@ La solución sigue una arquitectura limpia en tres capas donde **todas las depen
 QTranslateNext.App (Avalonia + MVVM + DI) ──► QTranslateNext.Core ◄── QTranslateNext.Infrastructure
 ```
 
-- `src/QTranslateNext.Core`: modelos `record` inmutables, `CacheKeys`, todas las interfaces (`Abstractions/`) y lógica pura (`TranslationOrchestrator`, `LanguageResolver`, `TerminologyService`, `PromptBuilder`). Sin referencias a UI, Win32 ni E/S directa.
-- `src/QTranslateNext.Infrastructure`: `OpenAiCompatibleProvider` (SSE + fallback `/v1`), `SqliteTranslationStore` (tabla única `Translations` para caché + historial), repositorios JSON, `LinguaLanguageDetector`, `DpapiSecretStore`, servicios Win32 (`RegisterHotKey`, hook pasivo `WH_KEYBOARD_LL`, `SendInput`, captura/reemplazo de foco) y `FileAppLogger`.
-- `src/QTranslateNext.App`: vistas AXAML, ViewModels, `TrayIcon`, gestión de temas (`Dark`, `Light`, `Soft`, `System`), posicionamiento y *composition root*.
+- `src/QTranslateNext.Core`: modelos `record` inmutables, `CacheKeys`, todas las interfaces (`Abstractions/`, incluidas `ILanguageFallbackDetector`, `ILocalizationService` e `IUiTranslationService`) y lógica pura (`TranslationOrchestrator`, `LanguageResolver`, `TerminologyService`, `PromptBuilder`). Sin referencias a UI, Win32 ni E/S directa.
+- `src/QTranslateNext.Infrastructure`: `OpenAiCompatibleProvider` (SSE + fallback `/v1`), `SqliteTranslationStore` (tabla única `Translations` para caché + historial), repositorios JSON, `LinguaLanguageDetector`, `LlmLanguageFallbackDetector`, `JsonLocalizationService`, `LlmUiTranslationService`, diccionarios nativos `Resources/Locales/es.json` y `en.json` incrustados, `DpapiSecretStore`, servicios Win32 (`RegisterHotKey`, hook pasivo `WH_KEYBOARD_LL`, `SendInput`, captura/reemplazo de foco) y `FileAppLogger`.
+- `src/QTranslateNext.App`: vistas AXAML enlazadas a `Loc[Clave]`, ViewModels, `TrayIcon` localizado, gestión de temas (`Dark`, `Light`, `Soft`, `System`), posicionamiento y *composition root*.
 - `tests/`: pruebas unitarias, de integración (SQLite/HTTP simulado/DPAPI) y contractuales de arquitectura.
 
 ### Versionado
 
-Centralizado en `Directory.Build.props` (`<Version>0.8.0</Version>`). Hasta alcanzar `1.0.0` se sigue versionado incremental `0.x.y` reflejado en los ensamblados y en el log de arranque.
+Centralizado en `Directory.Build.props` (`<Version>0.9.0</Version>`). Hasta alcanzar `1.0.0` se sigue versionado incremental `0.x.y` reflejado en los ensamblados y en el log de arranque.
 
 ---
 
@@ -94,14 +94,22 @@ Centralizado en `Directory.Build.props` (`<Version>0.8.0</Version>`). Hasta alca
 Ubicación por defecto: `%AppData%\QTranslateNext\` (redirigible mediante `QTN_DATA_DIR`).
 
 ```text
-settings.json        Ajustes de usuario (SchemaVersion=2, sin secretos)
+settings.json        Ajustes de usuario (SchemaVersion=3, sin secretos)
 profiles.json        Definición de perfiles
 terminology.json     Memoria terminológica local
 prompts\             Sobrescrituras de los prompts embebidos (.md)
+locales\             JSON de interfaz editables o generados con IA (es, en, ...)
 qtranslate.db        SQLite (tabla única Translations)
 secrets.dat          Claves API cifradas con DPAPI (ámbito usuario)
 logs\                Logs diarios (app-AAAAMMDD.log)
 ```
+
+### Internacionalización y fallback de idioma
+
+- `es.json` y `en.json` viajan embebidos (`Locales.<code>.json`) con paridad estricta de claves y marcadores `{0}`/`{1}`. `AvailableLanguages` = `es`, `en` y todo `*.json` en `locales\`; las sobrescrituras se fusionan sobre el nativo y el resolvedor cae a `en` → `es` → clave.
+- `UiSettings.UiLanguage=null` selecciona `es` si `CultureInfo.CurrentUICulture.TwoLetterISOLanguageName` es `es`, y `en` en otro caso. `Loc` notifica `PropertyChanged("Item")` por `UiThread.Post` al cambiar el idioma, lo que refresca los enlaces `{Binding Loc[Clave]}` y el menú de bandeja sin reiniciar.
+- **Traducir interfaz con IA** (`LlmUiTranslationService`): toma `en.json` como maestro, resuelve nombres de idioma a BCP 47 con el modelo, traduce en lotes de ~40 claves, extrae JSON de bloques Markdown, descarta valores sin los placeholders originales y guarda `locales\{code}.json` indentado; luego recarga `ILocalizationService` y cambia la UI al idioma generado.
+- **Fallback de detección** (`ILanguageFallbackDetector`): solo se activa cuando Lingua devuelve `"unknown"`, `UseLlmDetectionFallback=true` y origen es `auto`. Muestra ≤ 500 caracteres, exige un código BCP 47 limpio, protege la traducción ante fallos del modelo y nunca muestra `"unknown"` en la UI (usa `auto`).
 
 ---
 
@@ -123,7 +131,9 @@ $env:QTN_LOG_SELFTEST = "1"          # Registra una excepción de prueba en el l
 - `Manejador Dispatcher.UIThread instalado tras inicializar Avalonia`: confirma orden seguro de suscripción.
 - `hotkeys applied success=...` y `hotkey registered ...`: verifica atajos registrados o conflictos con otras apps.
 - `capture before window ...` seguido de `window shown AFTER capture ...`: confirma captura antes de tomar foco.
-- `language detection requested` y `translation resolved source=... target=...`: par resuelto sin exponer contenido.
+- `language detection requested`, `llm language fallback detected=...` y `translation resolved source=... target=...`: par resuelto sin exponer contenido.
+- `ui translation batch language=...` y `ui translation saved ...`: progreso y resultado de generar un JSON de interfaz sin registrar textos.
+- `localization language=...`: idioma de UI activo tras cambio en caliente.
 - `theme applied mode=... variant=...` y `startup mode=...`: tema activo y modo de inicio (`normal` / `minimized-to-tray`).
 - `provider request` / `provider response ... status=...`: URLs finales (con/sin `/v1`) y latencias HTTP.
 
@@ -142,7 +152,7 @@ $env:QTN_LOG_SELFTEST = "1"          # Registra una excepción de prueba en el l
 ## Batería de pruebas manuales
 
 <details>
-<summary>Desplegar lista completa de verificación manual (45 casos)</summary>
+<summary>Desplegar lista completa de verificación manual (49 casos)</summary>
 
 1. **Traducción corta**: escribe "Hola mundo" con `auto → en`, pulsa `Ctrl+Enter`; aparece "Hello world" en streaming.
 2. **Texto largo**: pega un párrafo extenso; comprueba streaming fluido sin bloqueo de UI.
@@ -179,7 +189,7 @@ $env:QTN_LOG_SELFTEST = "1"          # Registra una excepción de prueba en el l
 33. **Guardar ajustes sin vaciar combos**: los selectores mantienen su valor sin `NullReferenceException`.
 34. **Sin recortes**: a `640 × 360`, todos los controles y botones (incluidos *Buscar*, *Copiar*, *Reemplazar* y `⇄`) se ven completos.
 35. **Tema Suave**: `theme applied mode=Soft variant=Soft` y contraste claro frente a **Oscuro** profundo.
-36. **Migración de atajo**: `settings.json` legado con `Ctrl+Alt+Space` migra una vez a `Ctrl+Alt+W` (`schema=0->2`).
+36. **Migración de atajo**: `settings.json` legado con `Ctrl+Alt+Space` migra una vez a `Ctrl+Alt+W` y sube a `SchemaVersion=3` (`schema=0->3`).
 37. **Restaurar atajos**: botón *Restaurar por defecto* restablece los 6 valores de fábrica.
 38. **Portable aislado**: `QTranslateNext.App.exe` en carpeta vacía arranca con .NET 10 Desktop sin DLLs al lado.
 39. **Inicio minimizado real**: arranca oculto en bandeja incluso con `"Maximized": true` previo (`startup mode=minimized-to-tray`).
@@ -188,6 +198,10 @@ $env:QTN_LOG_SELFTEST = "1"          # Registra una excepción de prueba en el l
 42. **Reemplazar selección**: en Notepad/OpenOffice/Word/navegador, `Ctrl+Alt+Q` → **Reemplazar** (`Ctrl+Shift+Enter`) oculta ventana, pega traducción y conserva portapapeles; con editor cerrado no pega y avisa.
 43. **Geometría por sesión**: con *Recordar tamaño...* desactivado, conserva cambios en la sesión pero reinicia a `640 × 360` normal.
 44. **Geometría persistente**: con *Recordar tamaño...* activado, persiste tamaño, posición y maximizado entre reinicios.
-45. **Pestaña Acerca de**: muestra logo, **Versión 0.8.0**, **Creado por FrkL81** y abre `https://github.com/FrkL81`.
+45. **Pestaña Acerca de**: muestra logo, **Versión 0.9.0**, **Creado por FrkL81** y abre `https://github.com/FrkL81`.
+46. **Fallback de detección**: con texto ambiguo y fallback activo, el modelo resuelve el código BCP 47 y evita traducir `es → es`; desactiva la opción y comprueba que no se llama al modelo y que la barra muestra `auto → ...` (nunca `unknown`).
+47. **Cambio de idioma en caliente**: en *Ajustes → Apariencia* alterna `es` y `en`; ventanas, estados, errores y menú de bandeja se actualizan al instante sin reiniciar.
+48. **Traducir interfaz con IA**: escribe `Français` (o `fr`), pulsa **Traducir interfaz** y verifica que se crea `locales\fr.json` válido, la UI cambia a francés al terminar y **Abrir JSON** lo abre en el editor asociado.
+49. **Abrir carpeta y Restablecer**: **Abrir carpeta** abre `%AppData%\QTranslateNext\locales\`; **Restablecer** elimina `fr.json` o devuelve `es`/`en` al nativo embebido.
 
 </details>
