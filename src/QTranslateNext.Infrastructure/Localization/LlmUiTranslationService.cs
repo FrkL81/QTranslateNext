@@ -66,13 +66,14 @@ public sealed class LlmUiTranslationService : IUiTranslationService
         var master = EmbeddedLocaleCatalog.Load(EmbeddedLocaleCatalog.English);
         var batches = master.Chunk(BatchSize).ToArray();
 
-        progress?.Report($"Traduciendo interfaz a {safeName}…");
+        progress?.Report(_localization.Get("Settings.TranslatingUiTo", safeName));
         var translated = new Dictionary<string, string>(StringComparer.Ordinal);
 
         for (var index = 0; index < batches.Length; index++)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            progress?.Report($"Lote {index + 1} de {batches.Length} ({safeName})…");
+            progress?.Report(
+                _localization.Get("Settings.TranslatingUiBatch", index + 1, batches.Length, safeName));
 
             var batch = batches[index].ToDictionary(pair => pair.Key, pair => pair.Value);
             var prompt = BuildBatchPrompt(code, input, batch);

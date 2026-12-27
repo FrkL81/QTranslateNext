@@ -193,7 +193,13 @@ public class LocalizationTests
             Assert.Equal(EmbeddedLocaleCatalog.Load("en").Count, report.TotalKeys);
             Assert.Equal(report.TotalKeys - 1, report.TranslatedKeys); // un valor sin placeholder se descarta
             Assert.True(provider.CallCount >= 5); // 1 resolución + 4 lotes
-            Assert.Contains(progress, line => line.Contains("Lote", StringComparison.Ordinal));
+            Assert.Contains("Traduciendo interfaz a fr…", progress);
+            Assert.Contains("Lote 1 de 5 (fr)…", progress);
+            Assert.Contains("Lote 5 de 5 (fr)…", progress);
+            Assert.Equal("Traduciendo interfaz a {0}…", EmbeddedLocaleCatalog.Load("es")["Settings.TranslatingUiTo"]);
+            Assert.Equal("Lote {0} de {1} ({2})…", EmbeddedLocaleCatalog.Load("es")["Settings.TranslatingUiBatch"]);
+            Assert.Equal("Translating interface to {0}…", EmbeddedLocaleCatalog.Load("en")["Settings.TranslatingUiTo"]);
+            Assert.Equal("Batch {0} of {1} ({2})…", EmbeddedLocaleCatalog.Load("en")["Settings.TranslatingUiBatch"]);
 
             using var doc = JsonDocument.Parse(await File.ReadAllTextAsync(report.FilePath));
             var values = doc.RootElement.EnumerateObject().ToDictionary(p => p.Name, p => p.Value.GetString());

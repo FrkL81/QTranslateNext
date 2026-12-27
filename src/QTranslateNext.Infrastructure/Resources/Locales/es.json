@@ -74,6 +74,8 @@
   "Settings.UiLanguageTarget": "Idioma destino (código BCP 47 o nombre)",
   "Settings.TranslateUi": "Traducir interfaz",
   "Settings.TranslatingUi": "Traduciendo interfaz…",
+  "Settings.TranslatingUiTo": "Traduciendo interfaz a {0}…",
+  "Settings.TranslatingUiBatch": "Lote {0} de {1} ({2})…",
   "Settings.OpenJson": "Abrir JSON",
   "Settings.OpenLocalesFolder": "Abrir carpeta",
   "Settings.ResetOverride": "Restablecer",

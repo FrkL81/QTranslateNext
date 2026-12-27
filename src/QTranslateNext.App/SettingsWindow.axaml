@@ -127,6 +127,7 @@
                             ToolTip.Tip="{Binding Loc[Settings.ResetOverrideTooltip]}" />
                   </StackPanel>
                   <TextBlock Text="{Binding UiTranslationMessage}" TextWrapping="Wrap" FontSize="11"
+                             FontFamily="Segoe UI, Segoe UI Symbol"
                              Foreground="{DynamicResource MutedTextBrush}"
                              IsVisible="{Binding UiTranslationMessage.Length}" />
                 </StackPanel>

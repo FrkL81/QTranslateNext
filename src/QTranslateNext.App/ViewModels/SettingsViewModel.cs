@@ -3,6 +3,7 @@ using System.ComponentModel;
 using System.Diagnostics;
 using System.Reflection;
 using System.Text;
+using System.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using QTranslateNext.App.Services;
@@ -42,6 +43,13 @@ public partial class SettingsViewModel : ObservableObject
     private static readonly string[] SuggestedUiLanguages =
         ["fr", "de", "pt-BR", "it", "ja", "ko", "zh-Hans", "ru", "nl", "pl"];
 
+    /// <summary>Barrido TUI ping-pong de 8 celdas junto al progreso de traducción de la interfaz.</summary>
+    private static readonly string[] UiSweepFrames = BuildUiSweepFrames();
+
+    private const int UiSweepCells = 8;
+    private const int UiSweepWidth = 2;
+    private const int UiSpinnerIntervalMs = 100;
+
     private readonly ISettingsService _settings;
     private readonly ISecretStore _secrets;
     private readonly IProviderRegistry _providers;
@@ -57,6 +65,12 @@ public partial class SettingsViewModel : ObservableObject
     private readonly PlacementChoice[] _placementChoices;
     private string? _lastConnectionMessage;
     private string? _lastInvalidCodes;
+    private string _uiTranslationBaseText = string.Empty;
+    private Timer? _uiSpinnerTimer;
+    private int _uiSpinnerGeneration;
+    private int _uiSpinnerFrame;
+    private bool _uiSpinnerActive;
+    private CancellationTokenSource? _uiTranslationCancellation;
 
     public SettingsViewModel(
         ISettingsService settings,
@@ -284,6 +298,7 @@ public partial class SettingsViewModel : ObservableObject
     [RelayCommand]
     private async Task SaveAndCloseAsync()
     {
+        CancelUiTranslation();
         await SaveAsync();
         Closed?.Invoke(this, EventArgs.Empty);
     }
@@ -303,6 +318,8 @@ public partial class SettingsViewModel : ObservableObject
     /// </summary>
     public void RevertIfNotSaved()
     {
+        // Se cancela cualquier traducción de UI en curso incluso si ya se Guardó antes.
+        CancelUiTranslation();
         if (_savedExplicitly || _revertApplied)
         {
             return;
@@ -445,34 +462,48 @@ public partial class SettingsViewModel : ObservableObject
             return;
         }
 
+        var cancellation = new CancellationTokenSource();
+        _uiTranslationCancellation = cancellation;
+        _uiTranslationBaseText = Loc.Get("Settings.TranslatingUi");
         IsTranslatingUi = true;
-        UiTranslationMessage = Loc.Get("Settings.TranslatingUi");
-        var progress = new Progress<string>(line => UiThread.Post(() => UiTranslationMessage = line));
+        var progress = new Progress<string>(line => UiThread.Post(() => SetUiTranslationProgress(line)));
+        StartUiSpinner();
+
+        string? finalMessage = null;
         try
         {
             // El proveedor necesita Endpoint/Model/ApiKey actualizados, pero la
             // traducción de la UI es solo una previsualización hasta pulsar Guardar.
             await SaveCoreAsync(persistUiLanguage: false);
             var report = await _uiTranslationService.GenerateTranslationAsync(
-                UiTranslationTarget, progress: progress);
+                UiTranslationTarget, cancellation.Token, progress);
             RefreshUiLanguages(report.LanguageCode);
             _localization.SetLanguage(report.LanguageCode);
-            UiTranslationMessage = Loc.Get(
+            finalMessage = Loc.Get(
                 "Settings.UiTranslationSuccess",
                 report.LanguageCode, report.TranslatedKeys, report.TotalKeys, report.FilePath);
         }
         catch (OperationCanceledException)
         {
-            UiTranslationMessage = Loc.Get("Errors.Cancelled");
+            finalMessage = Loc.Get("Errors.Cancelled");
         }
         catch (Exception exception)
         {
             _logger.Warn($"ui translation failed: {exception.Message}");
-            UiTranslationMessage = Loc.Get("Settings.UiTranslationError", exception.Message);
+            finalMessage = Loc.Get("Settings.UiTranslationError", exception.Message);
         }
         finally
         {
+            // Detener antes de asignar el mensaje final evita que un callback en vuelo
+            // vuelva a añadir la barra animada sobre el resultado o el error.
+            StopUiSpinner();
             IsTranslatingUi = false;
+            Interlocked.Exchange(ref _uiTranslationCancellation, null)?.Dispose();
+        }
+
+        if (finalMessage is not null)
+        {
+            UiTranslationMessage = finalMessage;
         }
     }
 
@@ -616,6 +647,105 @@ public partial class SettingsViewModel : ObservableObject
     {
         _lastConnectionMessage = null;
         ConnectionMessage = Loc.Get(key);
+    }
+
+    private static string[] BuildUiSweepFrames()
+    {
+        var frames = new List<string>();
+        for (var position = 0; position <= UiSweepCells - UiSweepWidth; position++)
+        {
+            frames.Add(RenderUiSweepFrame(position));
+        }
+
+        for (var position = UiSweepCells - UiSweepWidth - 1; position >= 1; position--)
+        {
+            frames.Add(RenderUiSweepFrame(position));
+        }
+
+        return frames.ToArray();
+    }
+
+    private static string RenderUiSweepFrame(int position)
+    {
+        var cells = new char[UiSweepCells];
+        Array.Fill(cells, '░');
+        cells[position] = '▓';
+        cells[position + 1] = '▓';
+        return new string(cells);
+    }
+
+    private string CurrentUiSweepFrame => UiSweepFrames[_uiSpinnerFrame % UiSweepFrames.Length];
+
+    private void SetUiTranslationProgress(string line)
+    {
+        if (!_uiSpinnerActive || !IsTranslatingUi)
+        {
+            UiTranslationMessage = line;
+            return;
+        }
+
+        _uiTranslationBaseText = line;
+        RenderUiSpinner();
+    }
+
+    /// <summary>Arranca el barrido TUI (~100 ms) junto al progreso de traducción de la interfaz.</summary>
+    private void StartUiSpinner()
+    {
+        StopUiSpinner();
+        _uiSpinnerActive = true;
+        _uiSpinnerFrame = 0;
+        RenderUiSpinner();
+
+        var generation = Interlocked.Increment(ref _uiSpinnerGeneration);
+        _uiSpinnerTimer = new Timer(_ =>
+        {
+            if (Volatile.Read(ref _uiSpinnerGeneration) != generation)
+            {
+                return;
+            }
+
+            UiThread.Post(() =>
+            {
+                if (Volatile.Read(ref _uiSpinnerGeneration) != generation)
+                {
+                    return;
+                }
+
+                _uiSpinnerFrame++;
+                RenderUiSpinner();
+            });
+        }, null, UiSpinnerIntervalMs, UiSpinnerIntervalMs);
+    }
+
+    /// <summary>Libera el temporizador; los callbacks en vuelo se ignoran por generación.</summary>
+    private void StopUiSpinner()
+    {
+        Interlocked.Increment(ref _uiSpinnerGeneration);
+        Interlocked.Exchange(ref _uiSpinnerTimer, null)?.Dispose();
+        _uiSpinnerActive = false;
+    }
+
+    private void CancelUiTranslation()
+    {
+        StopUiSpinner();
+        try
+        {
+            _uiTranslationCancellation?.Cancel();
+        }
+        catch (ObjectDisposedException)
+        {
+            // La traducción ya finalizó y liberó su CancellationTokenSource.
+        }
+    }
+
+    private void RenderUiSpinner()
+    {
+        if (!_uiSpinnerActive)
+        {
+            return;
+        }
+
+        UiTranslationMessage = $"{_uiTranslationBaseText} {CurrentUiSweepFrame}";
     }
 
     private void RefreshLocalizedText()
