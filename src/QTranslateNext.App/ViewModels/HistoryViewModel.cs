@@ -20,19 +20,27 @@ public partial class HistoryViewModel : ObservableObject
 {
     private readonly IHistoryRepository _history;
     private readonly ITranslationCache _cache;
+    private readonly ILocalizationService _localization;
+    private int _lastCount;
 
     public HistoryViewModel(
         IHistoryRepository history,
         ITranslationCache cache,
-        ISettingsService settings)
+        ISettingsService settings,
+        ILocalizationService? localization = null)
     {
         _history = history;
         _cache = cache;
+        _localization = localization ?? FallbackLocalizationService.Instance;
+        Loc = new Loc(_localization);
+        _localization.LanguageChanged += (_, _) => UiThread.Post(RefreshStatus);
         RefreshLanguageOptions(settings.Current.Languages);
 
         settings.Changed += (_, updated) => UiThread.Post(
             () => RefreshLanguageOptions(updated.Languages));
     }
+
+    public Loc Loc { get; }
 
     public ObservableCollection<HistoryEntryViewModel> Items { get; } = [];
 
@@ -77,8 +85,11 @@ public partial class HistoryViewModel : ObservableObject
 
         CanGoBack = Page > 0;
         CanGoForward = results.Count == PageSize;
-        StatusText = $"{Items.Count} entrada(s)";
+        _lastCount = Items.Count;
+        RefreshStatus();
     }
+
+    private void RefreshStatus() => StatusText = Loc.Get("History.EntryCount", _lastCount);
 
     [RelayCommand]
     private async Task UseSelectedAsync(CancellationToken cancellationToken = default)

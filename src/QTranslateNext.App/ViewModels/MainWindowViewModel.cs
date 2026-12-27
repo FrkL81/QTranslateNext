@@ -18,6 +18,7 @@ public partial class MainWindowViewModel : ObservableObject
     private readonly ITextReplacementService _replacement;
     private readonly ILanguageDetector _detector;
     private readonly IAppLogger _logger;
+    private readonly ILocalizationService _localization;
     private readonly object _translationSync = new();
 
     private CancellationTokenSource? _cancellation;
@@ -25,6 +26,10 @@ public partial class MainWindowViewModel : ObservableObject
     private LanguageSettings _lastLanguages;
     private string _lastProfile;
     private ProviderSettings _lastProvider;
+    private string _lastStatusKey = "Status.Ready";
+    private string _lastStatusPair = string.Empty;
+    private string? _lastErrorKey;
+    private string? _lastRawError;
 
     public MainWindowViewModel(
         ITranslationOrchestrator orchestrator,
@@ -33,7 +38,8 @@ public partial class MainWindowViewModel : ObservableObject
         HistoryViewModel history,
         ILanguageDetector? detector = null,
         IAppLogger? logger = null,
-        ITextReplacementService? replacement = null)
+        ITextReplacementService? replacement = null,
+        ILocalizationService? localization = null)
     {
         _orchestrator = orchestrator;
         _settings = settings;
@@ -41,6 +47,9 @@ public partial class MainWindowViewModel : ObservableObject
         _replacement = replacement ?? new NoOpTextReplacementService();
         _detector = detector ?? new LinguaLanguageDetector(settings);
         _logger = logger ?? AppLog.Current;
+        _localization = localization ?? FallbackLocalizationService.Instance;
+        Loc = new Loc(_localization);
+        _localization.LanguageChanged += (_, _) => UiThread.Post(RefreshLocalizedText);
         History = history;
         history.EntrySelected += (_, result) => ShowHistoryResult(result);
 
@@ -82,7 +91,7 @@ public partial class MainWindowViewModel : ObservableObject
     [ObservableProperty] private string sourceLanguage = "auto";
     [ObservableProperty] private string targetLanguage = "auto";
     [ObservableProperty] private string selectedProfile = "Standard";
-    [ObservableProperty] private string statusText = "Listo";
+    [ObservableProperty] private string statusText = FallbackLocalizationService.Instance.Get("Status.Ready");
     [ObservableProperty] private bool isBusy;
     [ObservableProperty] private bool isFromCache;
     [ObservableProperty] private bool hasError;
@@ -100,6 +109,8 @@ public partial class MainWindowViewModel : ObservableObject
         => HasReplacementTarget && !IsBusy && !string.IsNullOrEmpty(TranslatedText);
 
     public HistoryViewModel History { get; }
+
+    public Loc Loc { get; }
 
     public ObservableCollection<string> LanguageOptions { get; } = [];
 
@@ -175,9 +186,11 @@ public partial class MainWindowViewModel : ObservableObject
         IsBusy = true;
         HasError = false;
         ErrorMessage = string.Empty;
+        _lastErrorKey = null;
+        _lastRawError = null;
         TranslatedText = string.Empty;
         IsFromCache = false;
-        StatusText = "Traduciendo…";
+        SetStatus("Status.Translating");
         ResolvedLanguagePair = string.Empty;
 
         double detectionConfidence = 1.0;
@@ -205,7 +218,7 @@ public partial class MainWindowViewModel : ObservableObject
             TranslatedText = result.TranslatedText;
             IsFromCache = result.FromCache;
             ResolvedLanguagePair = $"{DisplayLanguage(result.SourceLanguage)} → {DisplayLanguage(result.TargetLanguage)}";
-            StatusText = $"{(result.FromCache ? "Desde caché" : "Completado")} ({ResolvedLanguagePair})";
+            SetStatus(result.FromCache ? "Status.FromCache" : "Status.Completed", ResolvedLanguagePair);
             _logger.Info(
                 $"translation resolved source={result.SourceLanguage} target={result.TargetLanguage} " +
                 $"confidence={detectionConfidence:0.000} cached={result.FromCache} " +
@@ -226,7 +239,7 @@ public partial class MainWindowViewModel : ObservableObject
         {
             progress.Flush();
             TranslatedText = string.Empty;
-            StatusText = "Cancelado";
+            SetStatus("Status.Cancelled");
             _logger.Info("translation cancelled");
         }
         catch (TranslationException ex)
@@ -234,8 +247,10 @@ public partial class MainWindowViewModel : ObservableObject
             progress.Flush();
             TranslatedText = string.Empty;
             HasError = true;
-            ErrorMessage = DescribeError(ex);
-            StatusText = "Error";
+            _lastErrorKey = "Errors." + ex.Kind;
+            _lastRawError = null;
+            ErrorMessage = Loc.Get(_lastErrorKey);
+            SetStatus("Status.Error");
             _logger.Warn(
                 $"translation failed kind={ex.Kind} textLength={text.Length}: {ex.Message}");
         }
@@ -244,8 +259,10 @@ public partial class MainWindowViewModel : ObservableObject
             progress.Flush();
             TranslatedText = string.Empty;
             HasError = true;
-            ErrorMessage = $"Error inesperado: {ex.Message}";
-            StatusText = "Error";
+            _lastErrorKey = "Status.UnexpectedError";
+            _lastRawError = ex.Message;
+            ErrorMessage = Loc.Get(_lastErrorKey, ex.Message);
+            SetStatus("Status.Error");
             _logger.Error($"translation failed unexpectedly textLength={text.Length}", ex);
         }
         finally
@@ -286,7 +303,9 @@ public partial class MainWindowViewModel : ObservableObject
         ErrorMessage = string.Empty;
         IsFromCache = false;
         ResolvedLanguagePair = string.Empty;
-        StatusText = "Listo";
+        _lastErrorKey = null;
+        _lastRawError = null;
+        SetStatus("Status.Ready");
         FocusSourceRequested?.Invoke(this, EventArgs.Empty);
     }
 
@@ -317,18 +336,18 @@ public partial class MainWindowViewModel : ObservableObject
             if (replaced)
             {
                 HasReplacementTarget = false;
-                StatusText = "Texto reemplazado";
+                SetStatus("Status.TextReplaced");
             }
             else
             {
                 HasReplacementTarget = _replacement.CanReplace;
-                StatusText = "No se pudo reemplazar en la aplicación de origen";
+                SetStatus("Status.ReplaceFailed");
             }
         }
         catch (Exception exception)
         {
             HasReplacementTarget = _replacement.CanReplace;
-            StatusText = "No se pudo reemplazar en la aplicación de origen";
+            SetStatus("Status.ReplaceFailed");
             _logger.Warn($"replace failed unexpectedly: {exception.Message}");
         }
         finally
@@ -392,7 +411,7 @@ public partial class MainWindowViewModel : ObservableObject
         HasError = false;
         ErrorMessage = string.Empty;
         ResolvedLanguagePair = $"{DisplayLanguage(result.SourceLanguage)} → {DisplayLanguage(result.TargetLanguage)}";
-        StatusText = $"Desde historial ({ResolvedLanguagePair})";
+        SetStatus("History.FromHistory", ResolvedLanguagePair);
     }
 
     partial void OnResolvedLanguagePairChanged(string value)
@@ -467,26 +486,39 @@ public partial class MainWindowViewModel : ObservableObject
             : "auto";
     }
 
+    private string FormatStatus()
+        => _lastStatusPair.Length > 0
+            ? Loc.Get("Status.CompletedPair", Loc.Get(_lastStatusKey), _lastStatusPair)
+            : Loc.Get(_lastStatusKey);
+
+    private void SetStatus(string key, string? pair = null)
+    {
+        _lastStatusKey = key;
+        _lastStatusPair = pair ?? string.Empty;
+        StatusText = FormatStatus();
+    }
+
+    private void RefreshLocalizedText()
+    {
+        StatusText = FormatStatus();
+        if (HasError && _lastErrorKey is not null)
+        {
+            ErrorMessage = _lastRawError is null
+                ? Loc.Get(_lastErrorKey)
+                : Loc.Get(_lastErrorKey, _lastRawError);
+        }
+
+        RefreshProviderIndicator();
+    }
+
     private void RefreshProviderIndicator()
     {
         var provider = _settings.Current.Provider;
         ProviderIndicator = string.IsNullOrWhiteSpace(provider.Model)
-            ? $"{provider.Name} · sin modelo"
-            : $"{provider.Name} · {provider.Model}";
+            ? Loc.Get("Main.ProviderNoModel", provider.Name)
+            : Loc.Get("Main.ProviderWithModel", provider.Name, provider.Model);
         OnPropertyChanged(nameof(ProviderIndicator));
     }
-
-    private static string DescribeError(TranslationException exception) => exception.Kind switch
-    {
-        TranslationErrorKind.Auth => "Clave API inválida o sin permisos. Revisa la clave en Ajustes.",
-        TranslationErrorKind.RateLimit => "Límite de uso del proveedor alcanzado. Pulsa Reintentar.",
-        TranslationErrorKind.Network => "No se pudo conectar con el proveedor. Comprueba el endpoint.",
-        TranslationErrorKind.Timeout => "El proveedor dejó de responder.",
-        TranslationErrorKind.ContextLength => "El texto supera el contexto del modelo. Prueba con un texto más corto.",
-        TranslationErrorKind.InvalidResponse => "El proveedor devolvió una respuesta inesperada.",
-        TranslationErrorKind.Cancelled => "Traducción cancelada.",
-        _ => exception.Message
-    };
 
     /// <summary>Servicio inerte para construcciones de pruebas sin captura externa.</summary>
     private sealed class NoOpTextReplacementService : ITextReplacementService

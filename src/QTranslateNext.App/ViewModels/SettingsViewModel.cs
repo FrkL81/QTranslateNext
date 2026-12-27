@@ -1,9 +1,11 @@
 using System.Collections.ObjectModel;
+using System.ComponentModel;
 using System.Diagnostics;
 using System.Reflection;
 using System.Text;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using QTranslateNext.App.Services;
 using QTranslateNext.Core.Abstractions;
 using QTranslateNext.Core.Models;
 using QTranslateNext.Infrastructure.Diagnostics;
@@ -11,42 +13,86 @@ using QTranslateNext.Infrastructure.Storage;
 
 namespace QTranslateNext.App.ViewModels;
 
-/// <summary>Entrada legible del desplegable de temas.</summary>
-public sealed record ThemeChoice(ThemeMode Value, string Label)
+/// <summary>Opción enumerable con etiqueta localizada que se refresca en caliente.</summary>
+public abstract class LocalizedChoice<T>(T value, string labelKey, ILocalizationService localization) : INotifyPropertyChanged
 {
+    public T Value { get; } = value;
+
+    public string Label => localization.Get(labelKey);
+
     public override string ToString() => Label;
+
+    public void RefreshLabel()
+        => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Label)));
+
+    public event PropertyChangedEventHandler? PropertyChanged;
 }
 
-/// <summary>Estado editable de la ventana de ajustes (spec §3.5, H6).</summary>
+public sealed class ThemeChoice(ThemeMode value, string labelKey, ILocalizationService localization)
+    : LocalizedChoice<ThemeMode>(value, labelKey, localization);
+
+public sealed class PlacementChoice(WindowPlacement value, string labelKey, ILocalizationService localization)
+    : LocalizedChoice<WindowPlacement>(value, labelKey, localization);
+
+/// <summary>Estado editable de la ventana de ajustes (spec §3.5, H6, I3).</summary>
 public partial class SettingsViewModel : ObservableObject
 {
     private const string ApiKeySecretName = "OpenAICompatible:ApiKey";
+
+    private static readonly string[] SuggestedUiLanguages =
+        ["fr", "de", "pt-BR", "it", "ja", "ko", "zh-Hans", "ru", "nl", "pl"];
 
     private readonly ISettingsService _settings;
     private readonly ISecretStore _secrets;
     private readonly IProviderRegistry _providers;
     private readonly UserDataPaths _paths;
     private readonly IAppLogger _logger;
+    private readonly ILocalizationService _localization;
+    private readonly IUiTranslationService? _uiTranslationService;
     private readonly string? _originalApiKey;
+    private readonly ThemeChoice[] _themeChoices;
+    private readonly PlacementChoice[] _placementChoices;
+    private string? _lastConnectionMessage;
+    private string? _lastInvalidCodes;
 
     public SettingsViewModel(
         ISettingsService settings,
         ISecretStore secrets,
         IProviderRegistry providers,
         UserDataPaths paths,
-        IAppLogger? logger = null)
+        IAppLogger? logger = null,
+        ILocalizationService? localization = null,
+        IUiTranslationService? uiTranslationService = null)
     {
         _settings = settings;
         _secrets = secrets;
         _providers = providers;
         _paths = paths;
         _logger = logger ?? AppLog.Current;
+        _localization = localization ?? FallbackLocalizationService.Instance;
+        _uiTranslationService = uiTranslationService;
+        Loc = new Loc(_localization);
+        _localization.LanguageChanged += (_, _) => UiThread.Post(RefreshLocalizedText);
         _originalApiKey = secrets.Get(ApiKeySecretName);
         var informationalVersion = GetType().Assembly
             .GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion
             ?? GetType().Assembly.GetName().Version?.ToString()
             ?? "0.0.0";
         AppVersion = informationalVersion.Split('+')[0];
+
+        _themeChoices =
+        [
+            new ThemeChoice(ThemeMode.Dark, "Themes.Dark", _localization),
+            new ThemeChoice(ThemeMode.Light, "Themes.Light", _localization),
+            new ThemeChoice(ThemeMode.Soft, "Themes.Soft", _localization),
+            new ThemeChoice(ThemeMode.System, "Themes.System", _localization)
+        ];
+        _placementChoices =
+        [
+            new PlacementChoice(WindowPlacement.NearCursor, "Placement.NearCursor", _localization),
+            new PlacementChoice(WindowPlacement.LastPosition, "Placement.LastPosition", _localization),
+            new PlacementChoice(WindowPlacement.Center, "Placement.Center", _localization)
+        ];
 
         var current = settings.Current;
         Endpoint = current.Provider.Endpoint ?? string.Empty;
@@ -56,9 +102,10 @@ public partial class SettingsViewModel : ObservableObject
         SecondaryLanguage = current.Languages.Secondary;
         AvailableLanguageCodes = string.Join(", ", current.Languages.GetAvailableLanguages());
         RefreshLanguageOptions(AvailableLanguageCodes);
+        UseLlmDetectionFallback = current.Languages.UseLlmDetectionFallback;
         CurrentProfile = current.CurrentProfile;
         Theme = current.Ui.Theme;
-        SelectedTheme = Themes.First(choice => choice.Value == Theme);
+        SelectedTheme = _themeChoices.First(choice => choice.Value == Theme);
         CloseToTray = current.Ui.CloseToTray;
         MinimizeToTray = current.Ui.MinimizeToTray;
         StartWithSystem = current.Ui.StartWithSystem;
@@ -67,6 +114,8 @@ public partial class SettingsViewModel : ObservableObject
         Placement = current.Ui.Placement;
         AutoCopyResult = current.Ui.AutoCopyResult;
         RememberWindowSize = current.Ui.RememberWindowSize;
+        RefreshUiLanguages(current.Ui.UiLanguage);
+        UiTranslationTarget = SuggestedUiLanguages[0];
         TranslateSelectionHotkey = current.Hotkeys.TranslateSelection;
         ToggleWindowHotkey = current.Hotkeys.ToggleWindow;
         DoubleCopyEnabled = current.Hotkeys.DoubleCopyEnabled;
@@ -87,6 +136,7 @@ public partial class SettingsViewModel : ObservableObject
     [ObservableProperty] private string primaryLanguage = "es";
     [ObservableProperty] private string secondaryLanguage = "en";
     [ObservableProperty] private string availableLanguageCodes = string.Empty;
+    [ObservableProperty] private bool useLlmDetectionFallback = true;
     [ObservableProperty] private string currentProfile = "Standard";
     [ObservableProperty] private ThemeMode theme;
     [ObservableProperty] private ThemeChoice? selectedTheme;
@@ -98,6 +148,11 @@ public partial class SettingsViewModel : ObservableObject
     [ObservableProperty] private WindowPlacement placement;
     [ObservableProperty] private bool autoCopyResult;
     [ObservableProperty] private bool rememberWindowSize;
+    [ObservableProperty] private string selectedUiLanguage = "es";
+    [ObservableProperty] private string uiTranslationTarget = "fr";
+    [ObservableProperty] private bool isTranslatingUi;
+    [ObservableProperty] private string uiTranslationMessage = string.Empty;
+    [ObservableProperty] private bool hasUiOverride;
     [ObservableProperty] private string translateSelectionHotkey = "Ctrl+Alt+Q";
     [ObservableProperty] private string toggleWindowHotkey = "Ctrl+Alt+W";
     [ObservableProperty] private bool doubleCopyEnabled;
@@ -115,24 +170,24 @@ public partial class SettingsViewModel : ObservableObject
     [ObservableProperty] private string languageValidationMessage = string.Empty;
 
     public ObservableCollection<string> LanguageOptions { get; } = [];
+    public ObservableCollection<string> UiLanguages { get; } = [];
+    public ObservableCollection<string> UiTranslationTargets { get; } = new(SuggestedUiLanguages);
 
     public IReadOnlyList<string> Profiles { get; } =
         ["Standard", "Technical", "Programming", "Academic", "Informal"];
 
     /// <summary>Orden visible: Oscuro, Claro, Suave (intermedio), Sistema.</summary>
-    public IReadOnlyList<ThemeChoice> Themes { get; } =
-    [
-        new(ThemeMode.Dark, "Oscuro"),
-        new(ThemeMode.Light, "Claro"),
-        new(ThemeMode.Soft, "Suave (intermedio)"),
-        new(ThemeMode.System, "Sistema")
-    ];
+    public IReadOnlyList<ThemeChoice> Themes => _themeChoices;
 
-    public IReadOnlyList<WindowPlacement> Placements { get; } = Enum.GetValues<WindowPlacement>();
+    public IReadOnlyList<PlacementChoice> Placements => _placementChoices;
 
     public ObservableCollection<string> AvailableModels { get; } = [];
 
+    public Loc Loc { get; }
+
     public string AppVersion { get; }
+
+    public string AboutVersionText => Loc.Get("About.Version", AppVersion);
 
     public string AuthorHandle => "FrkL81";
 
@@ -145,6 +200,8 @@ public partial class SettingsViewModel : ObservableObject
     public string LogsFolder => _logger.LogDirectory;
 
     public string SecretLocation => _secrets.Location;
+
+    public string LocalesFolder => _localization.LocalesDirectory;
 
     public event EventHandler? Saved;
 
@@ -164,7 +221,8 @@ public partial class SettingsViewModel : ObservableObject
                     .. LanguageSettings.Parse(AvailableLanguageCodes),
                     PrimaryLanguage,
                     SecondaryLanguage
-                ])),
+                ]),
+                UseLlmDetectionFallback),
             Provider = new ProviderSettings(
                 current.Provider.Name, Model, string.IsNullOrWhiteSpace(Endpoint) ? null : Endpoint.Trim()),
             Hotkeys = new HotkeySettings(
@@ -180,7 +238,8 @@ public partial class SettingsViewModel : ObservableObject
                 AlwaysOnTop = AlwaysOnTop,
                 Placement = Placement,
                 AutoCopyResult = AutoCopyResult,
-                RememberWindowSize = RememberWindowSize
+                RememberWindowSize = RememberWindowSize,
+                UiLanguage = SelectedUiLanguage
             },
             Storage = new StorageSettings(SaveTranslations, MaxEntries),
             Errors = new ErrorSettings(
@@ -200,6 +259,7 @@ public partial class SettingsViewModel : ObservableObject
         }
 
         await _settings.SaveAsync(updated);
+        _localization.SetLanguage(SelectedUiLanguage);
         Saved?.Invoke(this, EventArgs.Empty);
     }
 
@@ -225,14 +285,14 @@ public partial class SettingsViewModel : ObservableObject
         DoubleCopyIntervalMs = defaults.DoubleCopyIntervalMs;
         RestoreClipboard = defaults.RestoreClipboard;
         UseClipboardFallback = defaults.UseClipboardFallback;
-        ConnectionMessage = "Atajos restaurados. Pulsa Guardar para aplicarlos.";
+        ConnectionMessage = Loc.Get("Settings.RestoreDefaultHotkeysDone");
     }
 
     [RelayCommand]
     private async Task ListModelsAsync()
     {
         IsTestingConnection = true;
-        ConnectionMessage = "Consultando modelos…";
+        SetConnection("Settings.ListModelsProgress");
         try
         {
             // El proveedor lee la configuración del servicio; se guardan los cambios del formulario primero.
@@ -246,18 +306,21 @@ public partial class SettingsViewModel : ObservableObject
             }
 
             ConnectionMessage = models.Count == 0
-                ? "El proveedor no devolvió modelos."
-                : $"{models.Count} modelo(s) disponible(s).";
+                ? Loc.Get("Settings.ListModelsEmpty")
+                : Loc.Get("Settings.ListModelsCount", models.Count);
+            _lastConnectionMessage = null;
         }
         catch (TranslationException exception)
         {
             _logger.Warn($"models list failed: {exception.Message}");
             ConnectionMessage = exception.Message;
+            _lastConnectionMessage = exception.Message;
         }
         catch (Exception exception)
         {
             _logger.Error("models list failed unexpectedly.", exception);
-            ConnectionMessage = $"No se pudo conectar: {exception.Message}";
+            ConnectionMessage = Loc.Get("Settings.ConnectionFailed", exception.Message);
+            _lastConnectionMessage = exception.Message;
         }
         finally
         {
@@ -269,14 +332,14 @@ public partial class SettingsViewModel : ObservableObject
     private async Task TestConnectionAsync()
     {
         IsTestingConnection = true;
-        ConnectionMessage = "Probando conexión…";
+        SetConnection("Settings.TestConnectionProgress");
         _logger.Info("connection test mode=real translation with selected model");
         try
         {
             await SaveAsync();
             if (string.IsNullOrWhiteSpace(Model))
             {
-                ConnectionMessage = "Elige o escribe un modelo antes de probar la conexión.";
+                ConnectionMessage = Loc.Get("Settings.TestConnectionRequiresModel");
                 return;
             }
 
@@ -305,17 +368,20 @@ public partial class SettingsViewModel : ObservableObject
             _logger.Info(
                 $"connection test ok model={LogSanitizer.SingleLine(Model)} target={target} " +
                 $"result={LogSanitizer.DescribeText(translated.ToString())}");
-            ConnectionMessage = $"Conexión correcta. Prueba: {translated}";
+            ConnectionMessage = Loc.Get("Settings.TestConnectionSuccess", translated.ToString());
+            _lastConnectionMessage = null;
         }
         catch (TranslationException exception)
         {
             _logger.Warn($"connection test failed: {exception.Message}");
             ConnectionMessage = exception.Message;
+            _lastConnectionMessage = exception.Message;
         }
         catch (Exception exception)
         {
             _logger.Error("connection test failed unexpectedly.", exception);
-            ConnectionMessage = $"No se pudo conectar: {exception.Message}";
+            ConnectionMessage = Loc.Get("Settings.ConnectionFailed", exception.Message);
+            _lastConnectionMessage = exception.Message;
         }
         finally
         {
@@ -323,8 +389,106 @@ public partial class SettingsViewModel : ObservableObject
         }
     }
 
+    [RelayCommand]
+    private async Task TranslateUiAsync()
+    {
+        if (_uiTranslationService is null)
+        {
+            UiTranslationMessage = Loc.Get("Settings.UiTranslationError", Loc.Get("Settings.UiTranslationRequiresModel"));
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(Model))
+        {
+            UiTranslationMessage = Loc.Get("Settings.UiTranslationRequiresModel");
+            return;
+        }
+
+        IsTranslatingUi = true;
+        UiTranslationMessage = Loc.Get("Settings.TranslatingUi");
+        var progress = new Progress<string>(line => UiThread.Post(() => UiTranslationMessage = line));
+        try
+        {
+            await SaveAsync();
+            var report = await _uiTranslationService.GenerateTranslationAsync(
+                UiTranslationTarget, progress: progress);
+            RefreshUiLanguages(report.LanguageCode);
+            _localization.SetLanguage(report.LanguageCode);
+            await _settings.SaveAsync(_settings.Current with
+            {
+                Ui = _settings.Current.Ui with { UiLanguage = report.LanguageCode }
+            });
+            UiTranslationMessage = Loc.Get(
+                "Settings.UiTranslationSuccess",
+                report.LanguageCode, report.TranslatedKeys, report.TotalKeys, report.FilePath);
+        }
+        catch (OperationCanceledException)
+        {
+            UiTranslationMessage = Loc.Get("Errors.Cancelled");
+        }
+        catch (Exception exception)
+        {
+            _logger.Warn($"ui translation failed: {exception.Message}");
+            UiTranslationMessage = Loc.Get("Settings.UiTranslationError", exception.Message);
+        }
+        finally
+        {
+            IsTranslatingUi = false;
+        }
+    }
+
+    [RelayCommand]
+    private async Task OpenUiJsonAsync()
+    {
+        try
+        {
+            var file = await _localization.EnsureEditableFileAsync(SelectedUiLanguage);
+            HasUiOverride = _localization.HasCustomOverride(SelectedUiLanguage);
+            if (OperatingSystem.IsWindows())
+            {
+                Process.Start(new ProcessStartInfo(file) { UseShellExecute = true });
+            }
+        }
+        catch (Exception exception)
+        {
+            _logger.Warn($"open ui json failed: {exception.Message}");
+            UiTranslationMessage = Loc.Get("Settings.OpenJsonError", exception.Message);
+        }
+    }
+
+    [RelayCommand]
+    private void OpenLocalesFolder()
+    {
+        try
+        {
+            Directory.CreateDirectory(LocalesFolder);
+            if (OperatingSystem.IsWindows())
+            {
+                Process.Start("explorer.exe", LocalesFolder);
+            }
+        }
+        catch (Exception exception)
+        {
+            _logger.Warn($"open locales folder failed: {exception.Message}");
+            UiTranslationMessage = Loc.Get("Settings.OpenFolderError", exception.Message);
+        }
+    }
+
+    [RelayCommand]
+    private void ResetUiOverride()
+    {
+        var language = SelectedUiLanguage;
+        if (!_localization.DeleteOverride(language))
+        {
+            return;
+        }
+
+        RefreshUiLanguages(language);
+        UiTranslationMessage = Loc.Get("Settings.ResetOverrideDone", language);
+    }
+
     partial void OnThemeChanged(ThemeMode value)
-        => SelectedTheme = Themes.FirstOrDefault(choice => choice.Value == value);
+        => SelectedTheme = _themeChoices.FirstOrDefault(choice => choice.Value == value);
 
     partial void OnSelectedThemeChanged(ThemeChoice? value)
     {
@@ -334,11 +498,33 @@ public partial class SettingsViewModel : ObservableObject
         }
     }
 
+    partial void OnPlacementChanged(WindowPlacement value)
+        => RaisePlacementSelection(value);
+
     partial void OnAvailableLanguageCodesChanged(string value) => RefreshLanguageOptions(value);
 
     partial void OnPrimaryLanguageChanged(string value) => EnsureLanguageOption(value);
 
     partial void OnSecondaryLanguageChanged(string value) => EnsureLanguageOption(value);
+
+    partial void OnSelectedUiLanguageChanged(string value)
+    {
+        HasUiOverride = _localization.HasCustomOverride(value);
+        if (!string.IsNullOrWhiteSpace(value) &&
+            UiLanguages.Any(lang => string.Equals(lang, value, StringComparison.OrdinalIgnoreCase)))
+        {
+            _localization.SetLanguage(value);
+        }
+    }
+
+    private void RaisePlacementSelection(WindowPlacement value)
+    {
+        var choice = _placementChoices.FirstOrDefault(item => item.Value == value);
+        if (choice is not null)
+        {
+            OnPropertyChanged(nameof(Placements));
+        }
+    }
 
     private void RefreshLanguageOptions(string value)
     {
@@ -358,9 +544,25 @@ public partial class SettingsViewModel : ObservableObject
             .Where(part => !LanguageSettings.IsValidCode(part))
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .ToArray();
-        LanguageValidationMessage = invalid.Length == 0
+        _lastInvalidCodes = invalid.Length == 0 ? null : string.Join(", ", invalid);
+        LanguageValidationMessage = _lastInvalidCodes is null
             ? string.Empty
-            : "Códigos ignorados por no ser BCP 47 válidos: " + string.Join(", ", invalid);
+            : Loc.Get("Settings.InvalidLanguageCodes", _lastInvalidCodes);
+    }
+
+    private void RefreshUiLanguages(string? preferred)
+    {
+        var languages = _localization.AvailableLanguages;
+        UiLanguages.Clear();
+        foreach (var language in languages)
+        {
+            UiLanguages.Add(language);
+        }
+
+        var selected = languages.FirstOrDefault(lang =>
+            string.Equals(lang, preferred, StringComparison.OrdinalIgnoreCase)) ?? languages[0];
+        SelectedUiLanguage = selected;
+        HasUiOverride = _localization.HasCustomOverride(selected);
     }
 
     private void EnsureLanguageOption(string value)
@@ -370,6 +572,37 @@ public partial class SettingsViewModel : ObservableObject
         {
             LanguageOptions.Add(value);
         }
+    }
+
+    private void SetConnection(string key)
+    {
+        _lastConnectionMessage = null;
+        ConnectionMessage = Loc.Get(key);
+    }
+
+    private void RefreshLocalizedText()
+    {
+        foreach (var choice in _themeChoices)
+        {
+            choice.RefreshLabel();
+        }
+
+        foreach (var choice in _placementChoices)
+        {
+            choice.RefreshLabel();
+        }
+
+        OnPropertyChanged(nameof(Themes));
+        OnPropertyChanged(nameof(Placements));
+        OnPropertyChanged(nameof(SelectedTheme));
+        OnPropertyChanged(nameof(LocalesFolder));
+        OnPropertyChanged(nameof(AboutVersionText));
+        ConnectionMessage = _lastConnectionMessage is null
+            ? ConnectionMessage
+            : Loc.Get("Settings.ConnectionFailed", _lastConnectionMessage);
+        LanguageValidationMessage = _lastInvalidCodes is null
+            ? string.Empty
+            : Loc.Get("Settings.InvalidLanguageCodes", _lastInvalidCodes);
     }
 
     [RelayCommand]
@@ -401,7 +634,7 @@ public partial class SettingsViewModel : ObservableObject
         catch (Exception exception)
         {
             _logger.Warn($"open github failed: {exception.Message}");
-            ConnectionMessage = "No se pudo abrir el enlace en el navegador.";
+            ConnectionMessage = Loc.Get("Settings.OpenLinkFailed");
         }
     }
 }

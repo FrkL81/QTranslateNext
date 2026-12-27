@@ -4,7 +4,7 @@
         Width="580" Height="540" MinWidth="460" MinHeight="420"
         Background="{DynamicResource WindowSurfaceBrush}"
         WindowStartupLocation="CenterOwner"
-        Title="Ajustes de QTranslateNext">
+        Title="{Binding Loc[Settings.Title]}">
 
   <DockPanel>
 
@@ -16,44 +16,44 @@
                    VerticalAlignment="Center" TextWrapping="Wrap" FontSize="11"
                    Foreground="{DynamicResource MutedTextBrush}" Margin="0,0,12,0" />
         <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
-          <Button Content="Guardar" Classes="accent" Command="{Binding SaveAndCloseCommand}" />
-          <Button Content="Cancelar" Command="{Binding CancelCommand}" />
+          <Button Content="{Binding Loc[Settings.Save]}" Classes="accent" Command="{Binding SaveAndCloseCommand}" />
+          <Button Content="{Binding Loc[Settings.Cancel]}" Command="{Binding CancelCommand}" />
         </StackPanel>
       </Grid>
     </Border>
 
     <TabControl Margin="10">
 
-      <TabItem Header="Conexión">
+      <TabItem Header="{Binding Loc[Settings.TabConnection]}">
         <Border Background="{DynamicResource CardSurfaceBrush}"
                 BorderBrush="{DynamicResource SubtleBorderBrush}" BorderThickness="1"
                 CornerRadius="8" Padding="12" Margin="4">
           <ScrollViewer>
             <StackPanel Spacing="8">
-              <TextBlock Text="Endpoint compatible con OpenAI (sin clave ni modelo por defecto)"
+              <TextBlock Text="{Binding Loc[Settings.EndpointHint]}"
                          FontSize="11" Foreground="{DynamicResource MutedTextBrush}" />
-              <TextBox Text="{Binding Endpoint}" Watermark="http://localhost:11434/v1" />
+              <TextBox Text="{Binding Endpoint}" Watermark="{Binding Loc[Settings.EndpointWatermark]}" />
 
-              <TextBlock Text="Clave API (se guarda cifrada con DPAPI, nunca en settings.json)"
+              <TextBlock Text="{Binding Loc[Settings.ApiKeyHint]}"
                          FontSize="11" Foreground="{DynamicResource MutedTextBrush}" />
               <TextBox Text="{Binding ApiKey}" PasswordChar="*"
-                       Watermark="Opcional con proveedores locales" />
+                       Watermark="{Binding Loc[Settings.ApiKeyWatermark]}" />
 
-              <TextBlock Text="Modelo" FontSize="11" Foreground="{DynamicResource MutedTextBrush}" />
+              <TextBlock Text="{Binding Loc[Settings.Model]}" FontSize="11" Foreground="{DynamicResource MutedTextBrush}" />
               <Grid ColumnDefinitions="*,Auto" Margin="0,0,0,4">
                 <TextBox Grid.Column="0" Text="{Binding Model}" Margin="0,0,6,0" />
                 <ComboBox Grid.Column="1" Width="180" ItemsSource="{Binding AvailableModels}"
-                          SelectedItem="{Binding Model}" PlaceholderText="Modelos disponibles" />
+                          SelectedItem="{Binding Model}" PlaceholderText="{Binding Loc[Settings.AvailableModels]}" />
               </Grid>
 
               <StackPanel Orientation="Horizontal" Spacing="6">
-                <Button Content="Listar modelos" Command="{Binding ListModelsCommand}"
+                <Button Content="{Binding Loc[Settings.ListModels]}" Command="{Binding ListModelsCommand}"
                         IsEnabled="{Binding !IsTestingConnection}" />
-                <Button Content="Probar conexión" Command="{Binding TestConnectionCommand}"
+                <Button Content="{Binding Loc[Settings.TestConnection]}" Command="{Binding TestConnectionCommand}"
                         IsEnabled="{Binding !IsTestingConnection}" />
               </StackPanel>
 
-              <TextBlock Text="Privacidad: con proveedores remotos el texto se envía a ese endpoint. Con un proveedor local no sale del equipo."
+              <TextBlock Text="{Binding Loc[Settings.PrivacyNote]}"
                          TextWrapping="Wrap" FontSize="11"
                          Foreground="{DynamicResource MutedTextBrush}" Margin="0,10,0,0" />
             </StackPanel>
@@ -61,139 +61,167 @@
         </Border>
       </TabItem>
 
-      <TabItem Header="Idiomas y perfil">
+      <TabItem Header="{Binding Loc[Settings.TabLanguages]}">
         <Border Background="{DynamicResource CardSurfaceBrush}"
                 BorderBrush="{DynamicResource SubtleBorderBrush}" BorderThickness="1"
                 CornerRadius="8" Padding="12" Margin="4">
           <ScrollViewer>
             <StackPanel Spacing="8">
-              <TextBlock Text="Idiomas disponibles (códigos BCP 47 separados por comas)" />
+              <TextBlock Text="{Binding Loc[Settings.AvailableLanguages]}" />
               <TextBox Text="{Binding AvailableLanguageCodes}" AcceptsReturn="True" Height="72"
-                       Watermark="es, en, pt-BR, fr, de, it, zh-Hans" />
+                       Watermark="{Binding Loc[Settings.AvailableLanguagesWatermark]}" />
               <TextBlock Text="{Binding LanguageValidationMessage}" FontSize="11"
                          Foreground="{DynamicResource SystemControlErrorTextForegroundBrush}"
                          TextWrapping="Wrap" IsVisible="{Binding LanguageValidationMessage.Length}" />
-              <TextBlock Text="Idioma principal" />
+              <TextBlock Text="{Binding Loc[Settings.PrimaryLanguage]}" />
               <ComboBox ItemsSource="{Binding LanguageOptions}" SelectedItem="{Binding PrimaryLanguage}" />
-              <TextBlock Text="Idioma secundario" />
+              <TextBlock Text="{Binding Loc[Settings.SecondaryLanguage]}" />
               <ComboBox ItemsSource="{Binding LanguageOptions}" SelectedItem="{Binding SecondaryLanguage}" />
-              <TextBlock Text="Perfil actual" />
+              <TextBlock Text="{Binding Loc[Settings.CurrentProfile]}" />
               <ComboBox ItemsSource="{Binding Profiles}" SelectedItem="{Binding CurrentProfile}" />
+              <CheckBox Content="{Binding Loc[Settings.UseLlmDetectionFallback]}"
+                        IsChecked="{Binding UseLlmDetectionFallback}" />
             </StackPanel>
           </ScrollViewer>
         </Border>
       </TabItem>
 
-      <TabItem Header="Apariencia">
+      <TabItem Header="{Binding Loc[Settings.TabAppearance]}">
         <Border Background="{DynamicResource CardSurfaceBrush}"
                 BorderBrush="{DynamicResource SubtleBorderBrush}" BorderThickness="1"
                 CornerRadius="8" Padding="12" Margin="4">
           <ScrollViewer>
             <StackPanel Spacing="8">
-              <TextBlock Text="Tema" />
+              <TextBlock Text="{Binding Loc[Settings.Theme]}" />
               <ComboBox ItemsSource="{Binding Themes}" SelectedItem="{Binding SelectedTheme}" />
-              <CheckBox Content="Copiar el resultado automáticamente" IsChecked="{Binding AutoCopyResult}" />
-              <CheckBox Content="Siempre encima" IsChecked="{Binding AlwaysOnTop}" />
-              <TextBlock Text="Posición al aparecer" />
+              <CheckBox Content="{Binding Loc[Settings.AutoCopyResult]}" IsChecked="{Binding AutoCopyResult}" />
+              <CheckBox Content="{Binding Loc[Settings.AlwaysOnTop]}" IsChecked="{Binding AlwaysOnTop}" />
+              <TextBlock Text="{Binding Loc[Settings.Placement]}" />
               <ComboBox ItemsSource="{Binding Placements}" SelectedItem="{Binding Placement}" />
-              <CheckBox Content="Recordar tamaño y posición de la ventana al reiniciar"
+              <CheckBox Content="{Binding Loc[Settings.RememberWindowSize]}"
                         IsChecked="{Binding RememberWindowSize}" />
-              <TextBlock Text="Sin esta opción, el tamaño y la posición se conservan solo durante la sesión actual; al reiniciar se vuelve a 640 × 360."
+              <TextBlock Text="{Binding Loc[Settings.RememberWindowSizeHint]}"
                          TextWrapping="Wrap" FontSize="11"
                          Foreground="{DynamicResource MutedTextBrush}" />
+
+              <TextBlock Text="{Binding Loc[Settings.UiLanguage]}" Margin="0,6,0,0" />
+              <ComboBox ItemsSource="{Binding UiLanguages}" SelectedItem="{Binding SelectedUiLanguage}" />
+
+              <Border BorderBrush="{DynamicResource SubtleBorderBrush}" BorderThickness="1"
+                      CornerRadius="6" Padding="10" Margin="0,6,0,0">
+                <StackPanel Spacing="6">
+                  <TextBlock Text="{Binding Loc[Settings.TranslateUiSection]}" FontWeight="SemiBold" />
+                  <TextBlock Text="{Binding Loc[Settings.UiLanguageTarget]}" FontSize="11"
+                             Foreground="{DynamicResource MutedTextBrush}" />
+                  <ComboBox IsEditable="True" ItemsSource="{Binding UiTranslationTargets}"
+                            Text="{Binding UiTranslationTarget}" />
+                  <StackPanel Orientation="Horizontal" Spacing="6">
+                    <Button Content="{Binding Loc[Settings.TranslateUi]}"
+                            Command="{Binding TranslateUiCommand}"
+                            IsEnabled="{Binding !IsTranslatingUi}" />
+                    <Button Content="{Binding Loc[Settings.OpenJson]}" Command="{Binding OpenUiJsonCommand}" />
+                    <Button Content="{Binding Loc[Settings.OpenLocalesFolder]}" Command="{Binding OpenLocalesFolderCommand}" />
+                    <Button Content="{Binding Loc[Settings.ResetOverride]}"
+                            Command="{Binding ResetUiOverrideCommand}"
+                            IsEnabled="{Binding HasUiOverride}"
+                            ToolTip.Tip="{Binding Loc[Settings.ResetOverrideTooltip]}" />
+                  </StackPanel>
+                  <TextBlock Text="{Binding UiTranslationMessage}" TextWrapping="Wrap" FontSize="11"
+                             Foreground="{DynamicResource MutedTextBrush}"
+                             IsVisible="{Binding UiTranslationMessage.Length}" />
+                </StackPanel>
+              </Border>
             </StackPanel>
           </ScrollViewer>
         </Border>
       </TabItem>
 
-      <TabItem Header="Ventana y bandeja">
+      <TabItem Header="{Binding Loc[Settings.TabWindowTray]}">
         <Border Background="{DynamicResource CardSurfaceBrush}"
                 BorderBrush="{DynamicResource SubtleBorderBrush}" BorderThickness="1"
                 CornerRadius="8" Padding="12" Margin="4">
           <ScrollViewer>
             <StackPanel Spacing="8">
-              <CheckBox Content="Cerrar (X) minimiza a la bandeja" IsChecked="{Binding CloseToTray}" />
-              <CheckBox Content="Minimizar a la bandeja" IsChecked="{Binding MinimizeToTray}" />
-              <CheckBox Content="Iniciar con Windows" IsChecked="{Binding StartWithSystem}" />
-              <CheckBox Content="Iniciar minimizada en la bandeja" IsChecked="{Binding StartMinimized}" />
+              <CheckBox Content="{Binding Loc[Settings.CloseToTray]}" IsChecked="{Binding CloseToTray}" />
+              <CheckBox Content="{Binding Loc[Settings.MinimizeToTray]}" IsChecked="{Binding MinimizeToTray}" />
+              <CheckBox Content="{Binding Loc[Settings.StartWithSystem]}" IsChecked="{Binding StartWithSystem}" />
+              <CheckBox Content="{Binding Loc[Settings.StartMinimized]}" IsChecked="{Binding StartMinimized}" />
             </StackPanel>
           </ScrollViewer>
         </Border>
       </TabItem>
 
-      <TabItem Header="Atajos">
+      <TabItem Header="{Binding Loc[Settings.TabHotkeys]}">
         <Border Background="{DynamicResource CardSurfaceBrush}"
                 BorderBrush="{DynamicResource SubtleBorderBrush}" BorderThickness="1"
                 CornerRadius="8" Padding="12" Margin="4">
           <ScrollViewer>
             <StackPanel Spacing="8">
-              <TextBlock Text="Traducir selección" />
+              <TextBlock Text="{Binding Loc[Settings.TranslateSelection]}" />
               <TextBox Text="{Binding TranslateSelectionHotkey}" />
-              <TextBlock Text="Mostrar/ocultar ventana (por defecto Ctrl+Alt+W)" />
+              <TextBlock Text="{Binding Loc[Settings.ToggleWindow]}" />
               <TextBox Text="{Binding ToggleWindowHotkey}" />
-              <CheckBox Content="Doble copia (Ctrl+C dos veces)" IsChecked="{Binding DoubleCopyEnabled}" />
-              <TextBlock Text="Intervalo de doble copia (ms)" />
+              <CheckBox Content="{Binding Loc[Settings.DoubleCopy]}" IsChecked="{Binding DoubleCopyEnabled}" />
+              <TextBlock Text="{Binding Loc[Settings.DoubleCopyInterval]}" />
               <TextBox Text="{Binding DoubleCopyIntervalMs}" />
-              <CheckBox Content="Restaurar el portapapeles tras capturar selección"
+              <CheckBox Content="{Binding Loc[Settings.RestoreClipboard]}"
                         IsChecked="{Binding RestoreClipboard}" />
-              <CheckBox Content="Usar el portapapeles si no hay selección"
+              <CheckBox Content="{Binding Loc[Settings.UseClipboardFallback]}"
                         IsChecked="{Binding UseClipboardFallback}" />
-              <Button Content="Restaurar por defecto" HorizontalAlignment="Left"
+              <Button Content="{Binding Loc[Settings.RestoreDefaultHotkeys]}" HorizontalAlignment="Left"
                       Command="{Binding RestoreDefaultHotkeysCommand}"
-                      ToolTip.Tip="Ctrl+Alt+Q, Ctrl+Alt+W, doble copia 500 ms y portapapeles restaurado" />
+                      ToolTip.Tip="{Binding Loc[Settings.RestoreDefaultHotkeysTooltip]}" />
             </StackPanel>
           </ScrollViewer>
         </Border>
       </TabItem>
 
-      <TabItem Header="Historial y errores">
+      <TabItem Header="{Binding Loc[Settings.TabHistoryErrors]}">
         <Border Background="{DynamicResource CardSurfaceBrush}"
                 BorderBrush="{DynamicResource SubtleBorderBrush}" BorderThickness="1"
                 CornerRadius="8" Padding="12" Margin="4">
           <ScrollViewer>
             <StackPanel Spacing="8">
-              <CheckBox Content="Guardar historial y caché" IsChecked="{Binding SaveTranslations}" />
-              <TextBlock Text="Máximo de entradas" />
+              <CheckBox Content="{Binding Loc[Settings.SaveTranslations]}" IsChecked="{Binding SaveTranslations}" />
+              <TextBlock Text="{Binding Loc[Settings.MaxEntries]}" />
               <TextBox Text="{Binding MaxEntries}" />
-              <CheckBox Content="Un reintento automático en errores de red, tiempo de espera y límite de uso"
-                        IsChecked="{Binding RetryOnce}" />
-              <TextBlock Text="Tiempo de inactividad (segundos)" />
+              <CheckBox Content="{Binding Loc[Settings.RetryOnce]}" IsChecked="{Binding RetryOnce}" />
+              <TextBlock Text="{Binding Loc[Settings.InactivityTimeout]}" />
               <TextBox Text="{Binding InactivityTimeoutSeconds}" />
-              <TextBlock Text="Proveedor alternativo (opcional)" />
+              <TextBlock Text="{Binding Loc[Settings.FallbackProvider]}" />
               <TextBox Text="{Binding FallbackProvider}" />
-              <TextBlock Text="Tamaño de cada parte al traducir por partes" />
+              <TextBlock Text="{Binding Loc[Settings.ChunkFallbackChars]}" />
               <TextBox Text="{Binding ChunkFallbackChars}" />
             </StackPanel>
           </ScrollViewer>
         </Border>
       </TabItem>
 
-      <TabItem Header="Datos">
+      <TabItem Header="{Binding Loc[Settings.TabData]}">
         <Border Background="{DynamicResource CardSurfaceBrush}"
                 BorderBrush="{DynamicResource SubtleBorderBrush}" BorderThickness="1"
                 CornerRadius="8" Padding="12" Margin="4">
           <ScrollViewer>
             <StackPanel Spacing="8">
-              <TextBlock Text="Carpeta de datos" />
+              <TextBlock Text="{Binding Loc[Settings.DataFolder]}" />
               <TextBlock Text="{Binding DataFolder}" TextWrapping="Wrap" FontSize="11"
                          Foreground="{DynamicResource MutedTextBrush}" />
-              <Button Content="Abrir carpeta de datos" Command="{Binding OpenDataFolderCommand}" />
-              <TextBlock Text="Carpeta de logs (app-AAAAMMDD.log)" />
+              <Button Content="{Binding Loc[Settings.OpenDataFolder]}" Command="{Binding OpenDataFolderCommand}" />
+              <TextBlock Text="{Binding Loc[Settings.LogsFolder]}" />
               <TextBlock Text="{Binding LogsFolder}" TextWrapping="Wrap" FontSize="11"
                          Foreground="{DynamicResource MutedTextBrush}" />
-              <Button Content="Abrir carpeta de logs" Command="{Binding OpenLogsFolderCommand}" />
-              <TextBlock Text="Claves cifradas en:" TextWrapping="Wrap" FontSize="11"
+              <Button Content="{Binding Loc[Settings.OpenLogsFolder]}" Command="{Binding OpenLogsFolderCommand}" />
+              <TextBlock Text="{Binding Loc[Settings.SecretLocation]}" TextWrapping="Wrap" FontSize="11"
                          Foreground="{DynamicResource MutedTextBrush}" />
               <TextBlock Text="{Binding SecretLocation}" TextWrapping="Wrap" FontSize="11"
                          Foreground="{DynamicResource MutedTextBrush}" />
-              <TextBlock Text="Edita terminology.json y los archivos de prompts a mano; la app no incluye editor visual en el MVP."
-                         TextWrapping="Wrap" FontSize="11" />
+              <TextBlock Text="{Binding Loc[Settings.DataNote]}" TextWrapping="Wrap" FontSize="11" />
             </StackPanel>
           </ScrollViewer>
         </Border>
       </TabItem>
 
-      <TabItem Header="Acerca de">
+      <TabItem Header="{Binding Loc[Settings.TabAbout]}">
         <Border Background="{DynamicResource CardSurfaceBrush}"
                 BorderBrush="{DynamicResource SubtleBorderBrush}" BorderThickness="1"
                 CornerRadius="8" Padding="12" Margin="4">
@@ -203,17 +231,17 @@
                      HorizontalAlignment="Center" />
               <TextBlock Text="QTranslateNext" FontSize="18" FontWeight="SemiBold"
                          HorizontalAlignment="Center" />
-              <TextBlock Text="{Binding AppVersion, StringFormat=Versión {0}}"
+              <TextBlock Text="{Binding AboutVersionText}"
                          FontSize="12" HorizontalAlignment="Center"
                          Foreground="{DynamicResource MutedTextBrush}" />
-              <TextBlock Text="Herramienta ágil de traducción de escritorio impulsada por modelos LLM compatibles con OpenAI. Local y sin telemetría."
+              <TextBlock Text="{Binding Loc[About.Description]}"
                          TextWrapping="Wrap" TextAlignment="Center" FontSize="12"
                          Foreground="{DynamicResource MutedTextBrush}" />
-              <TextBlock Text="Creado por FrkL81" HorizontalAlignment="Center" />
+              <TextBlock Text="{Binding Loc[About.CreatedBy]}" HorizontalAlignment="Center" />
               <Button Content="https://github.com/FrkL81"
                       Command="{Binding OpenGitHubCommand}"
                       HorizontalAlignment="Center"
-                      ToolTip.Tip="Abrir https://github.com/FrkL81" />
+                      ToolTip.Tip="{Binding Loc[About.GitHubTooltip]}" />
             </StackPanel>
           </ScrollViewer>
         </Border>

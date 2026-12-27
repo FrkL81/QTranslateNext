@@ -55,7 +55,7 @@ public class UiLayoutTests
         Assert.Contains("ToggleButton.quiet:checked /template/ ContentPresenter", app);
         Assert.Contains("ToggleButton.quiet:pressed /template/ ContentPresenter", app);
         Assert.Contains("ToggleButton.quiet:checked", app);
-        Assert.Contains("Restaurar por defecto", settings);
+        Assert.Contains("Loc[Settings.RestoreDefaultHotkeys]", settings);
     }
 
     [Fact]
@@ -66,11 +66,9 @@ public class UiLayoutTests
         Assert.Contains(
             "<KeyBinding Gesture=\"Ctrl+Shift+Enter\" Command=\"{Binding ReplaceCommand}\" />",
             main);
-        Assert.Contains("Content=\"Reemplazar\"", main);
+        Assert.Contains("Content=\"{Binding Loc[Main.Replace]}\"", main);
         Assert.Contains("IsEnabled=\"{Binding CanReplaceNow}\"", main);
-        Assert.Contains(
-            "ToolTip.Tip=\"Reemplazar la selección en la aplicación de origen (Ctrl+Shift+Enter)\"",
-            main);
+        Assert.Contains("ToolTip.Tip=\"{Binding Loc[Main.ReplaceTooltip]}\"", main);
         // Estado elástico y botones en una sola fila: con 640 px de ancho el texto
         // se recorta con elipsis en lugar de empujar los botones fuera de la barra.
         Assert.Contains("ColumnDefinitions=\"*,Auto\"", main);
@@ -83,21 +81,26 @@ public class UiLayoutTests
     {
         var settings = ReadView("SettingsWindow.axaml");
 
-        Assert.Contains("<TabItem Header=\"Acerca de\">", settings);
+        Assert.Contains("<TabItem Header=\"{Binding Loc[Settings.TabAbout]}\">", settings);
         Assert.True(
-            settings.IndexOf("Header=\"Acerca de\"", StringComparison.Ordinal) >
-            settings.IndexOf("Header=\"Datos\"", StringComparison.Ordinal),
+            settings.IndexOf("Loc[Settings.TabAbout]", StringComparison.Ordinal) >
+            settings.IndexOf("Loc[Settings.TabData]", StringComparison.Ordinal),
             "Acerca de debe ser la última pestaña.");
         Assert.Contains("Source=\"{Binding LogoUri}\"", settings);
         Assert.Contains("Width=\"72\" Height=\"72\"", settings);
-        Assert.Contains("StringFormat=Versión {0}", settings);
-        Assert.Contains("Creado por FrkL81", settings);
+        Assert.Contains("Text=\"{Binding AboutVersionText}\"", settings);
+        Assert.Contains("Loc[About.CreatedBy]", settings);
         Assert.Contains("https://github.com/FrkL81", settings);
         Assert.Contains("OpenGitHubCommand", settings);
-        Assert.Contains("sin telemetría", settings);
-        Assert.Equal(1, settings.Split("Creado por", StringSplitOptions.None).Length - 1);
+        Assert.Contains("Loc[About.Description]", settings);
         Assert.DoesNotContain("Copilot", settings);
         Assert.DoesNotContain("#", settings);
+
+        var nativeSpanish = File.ReadAllText(Path.Combine(
+            FindRoot(), "src", "QTranslateNext.Infrastructure", "Resources", "Locales", "es.json"));
+        Assert.Contains("Creado por FrkL81", nativeSpanish);
+        Assert.Contains("sin telemetría", nativeSpanish);
+        Assert.Equal(1, nativeSpanish.Split("Creado por", StringSplitOptions.None).Length - 1);
     }
 
     [Fact]
@@ -120,20 +123,22 @@ public class UiLayoutTests
     }
 
     private static string ReadView(string name)
+        => File.ReadAllText(Path.Combine(FindRoot(), "src", "QTranslateNext.App", name));
+
+    private static string FindRoot()
     {
         var directory = new DirectoryInfo(AppContext.BaseDirectory);
         while (directory is not null)
         {
-            var candidate = Path.Combine(directory.FullName, "src", "QTranslateNext.App", name);
-            if (File.Exists(candidate))
+            if (File.Exists(Path.Combine(directory.FullName, "QTranslateNext.slnx")))
             {
-                return File.ReadAllText(candidate);
+                return directory.FullName;
             }
 
             directory = directory.Parent;
         }
 
-        throw new FileNotFoundException($"No se encontró {name} desde {AppContext.BaseDirectory}.");
+        throw new DirectoryNotFoundException($"No se encontró la raíz desde {AppContext.BaseDirectory}.");
     }
 
     private sealed class ResolvingOrchestratorStub : ITranslationOrchestrator

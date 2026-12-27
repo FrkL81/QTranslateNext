@@ -36,6 +36,9 @@ public partial class App : Application
 
     private TrayIcon? _trayIcon;
     private AppSettings _lastAppliedSettings = null!;
+    private ILocalizationService _localization = null!;
+    private Services.Loc _loc = null!;
+    private Action? _refreshTrayMenu;
 
     public override void Initialize() => AvaloniaXamlLoader.Load(this);
 
@@ -43,6 +46,8 @@ public partial class App : Application
     {
         var log = AppLog.Current;
         log.Info($"OnFrameworkInitializationCompleted {ThreadInfo.Current()}");
+        _localization = Services.GetRequiredService<ILocalizationService>();
+        _loc = new Services.Loc(_localization);
 
         // Solo aquí es seguro tocar Dispatcher.UIThread: UsePlatformDetect ya se ejecutó.
         GlobalExceptionHandlers.InstallDispatcherHandler();
@@ -57,13 +62,13 @@ public partial class App : Application
             {
                 var errorWindow = new Window
                 {
-                    Title = "QTranslateNext - error de inicialización",
+                    Title = _loc.Get("Status.InitErrorTitle"),
                     Width = 520,
                     Height = 180,
                     WindowStartupLocation = WindowStartupLocation.CenterScreen,
                     Content = new TextBlock
                     {
-                        Text = critical,
+                        Text = _loc.Get("Status.InitErrorSta"),
                         TextWrapping = TextWrapping.Wrap,
                         Margin = new Thickness(16)
                     }
@@ -121,7 +126,7 @@ public partial class App : Application
                 $"toggle={settings.Current.Hotkeys.ToggleWindow} errors=[{string.Join(" | ", hotkeys.RegistrationErrors)}]");
             if (!hotkeysStarted)
             {
-                viewModel.StatusText = "Atajo ocupado: " + string.Join("; ", hotkeys.RegistrationErrors);
+                viewModel.StatusText = _loc.Get("Status.HotkeyBusy", string.Join("; ", hotkeys.RegistrationErrors));
             }
 
             // La geometría de la ventana también dispara Changed: solo reaccionamos a lo relevante.
@@ -141,8 +146,8 @@ public partial class App : Application
                         Dispatcher.UIThread.Post(() =>
                         {
                             viewModel.StatusText = started
-                                ? "Atajos actualizados"
-                                : "Atajo ocupado: " + string.Join("; ", errors);
+                                ? _loc.Get("Status.HotkeysUpdated")
+                                : _loc.Get("Status.HotkeyBusy", string.Join("; ", errors));
                         });
                     });
                 }
@@ -232,7 +237,7 @@ public partial class App : Application
             else
             {
                 viewModel.SourceText = string.Empty;
-                viewModel.StatusText = "No se detectó texto seleccionado";
+                viewModel.StatusText = _loc.Get("Status.NoSelection");
             }
         }
         catch (Exception exception)
@@ -275,17 +280,17 @@ public partial class App : Application
         _trayIcon = new TrayIcon
         {
             Icon = icon,
-            ToolTipText = "QTranslateNext"
+            ToolTipText = _loc.Get("Tray.ToolTip")
         };
         _trayIcon.Clicked += (_, _) => ToggleWindow(window);
 
         var menu = new NativeMenu();
-        AddMenuItem(menu, "Mostrar", () =>
+        var showItem = AddMenuItem(menu, "Tray.Show", () =>
         {
             window.ShowAtPreferredLocation();
             window.Activate();
         });
-        AddMenuItem(menu, "Traducir portapapeles", async () =>
+        AddMenuItem(menu, "Tray.TranslateClipboard", async () =>
         {
             var clipboard = Services.GetRequiredService<IClipboardService>();
             var text = await clipboard.ReadTextAsync();
@@ -300,14 +305,29 @@ public partial class App : Application
         });
 
         var paused = false;
-        AddMenuItem(menu, "Pausar atajos", () =>
+        NativeMenuItem? pauseItem = null;
+        pauseItem = AddMenuItem(menu, "Tray.PauseHotkeys", () =>
         {
             paused = !paused;
             hotkeys.SetPaused(paused);
+            if (pauseItem is not null)
+            {
+                pauseItem.Header = _loc.Get(paused ? "Tray.ResumeHotkeys" : "Tray.PauseHotkeys");
+            }
         });
-        AddMenuItem(menu, "Ajustes", () => OpenSettings(window));
-        AddMenuItem(menu, "Salir", () => desktop.Shutdown());
+        var settingsItem = AddMenuItem(menu, "Tray.Settings", () => OpenSettings(window));
+        var exitItem = AddMenuItem(menu, "Tray.Exit", () => desktop.Shutdown());
         _trayIcon.Menu = menu;
+
+        _refreshTrayMenu = () =>
+        {
+            _trayIcon.ToolTipText = _loc.Get("Tray.ToolTip");
+            showItem.Header = _loc.Get("Tray.Show");
+            pauseItem.Header = _loc.Get(paused ? "Tray.ResumeHotkeys" : "Tray.PauseHotkeys");
+            settingsItem.Header = _loc.Get("Tray.Settings");
+            exitItem.Header = _loc.Get("Tray.Exit");
+        };
+        _localization.LanguageChanged += (_, _) => UiThread.Post(() => _refreshTrayMenu?.Invoke());
 
         var settings = Services.GetRequiredService<ISettingsService>();
         var lifecycle = new AppLifecyclePolicy(message => AppLog.Current.Info(message));
@@ -344,10 +364,11 @@ public partial class App : Application
         }
     }
 
-    private static void AddMenuItem(NativeMenu menu, string header, Action action)
+    private NativeMenuItem AddMenuItem(NativeMenu menu, string labelKey, Action action)
     {
-        var item = new NativeMenuItem(header);
+        var item = new NativeMenuItem(_loc.Get(labelKey));
         item.Click += (_, _) => action();
         menu.Items.Add(item);
+        return item;
     }
 }
